@@ -1,0 +1,22 @@
+{
+    "key": {
+        "name": "YOUR_AWS_KEY_NAME",
+        "path": "~/.ssh/your-aws-key.pem"
+    },
+    "port": 3000,
+    "repo": {
+        "name": "Orca-B",
+        "url": "https://github.com/DrDaydream/Orca-B.git",
+        "branch": "adversary-experiments"
+    },
+    "instances": {
+        "type": "m5.8xlarge",
+        "regions": [
+            "us-east-1",
+            "eu-north-1",
+            "ap-southeast-2",
+            "us-west-1",
+            "ap-northeast-1"
+        ]
+    }
+}
