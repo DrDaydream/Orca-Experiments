@@ -1,0 +1,14 @@
+/target
+.vscode/
+.DS_Store
+genesis/
+.idea/
+dryrun-*
+local-testbed*
+*.log.ansi
+results/
+/.mysticeti-build.json
+/.mysticeti-build.json.tmp
+benchmark/settings.json
+benchmark/results/
+.mysticeti-build.json
