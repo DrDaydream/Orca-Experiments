@@ -1,0 +1,72 @@
+{
+  "schema": "paper_v4_run",
+  "timestamp_utc": "2026-12-17T04:23:18.965179+00:00",
+  "phase": 2,
+  "protocol": "Mysticeti",
+  "commit": "6dedcc2",
+  "nodes": 20,
+  "faults": 6,
+  "byzantine": 0,
+  "mode": "A1",
+  "rate": 225000,
+  "offered_rate": 157500,
+  "duration_s": 180,
+  "warmup_s": 30,
+  "rep": 3,
+  "status": "complete",
+  "ok": true,
+  "achieve_ratio": 0.996,
+  "metrics": {
+    "measurement_basis": "steady-state-30s-210s",
+    "tps": 156867.6,
+    "e2e_tps": 156867.6,
+    "mean_latency_ms": 6454.1,
+    "e2e_avg_ms": 6454.1,
+    "e2e_p50_ms": 6283.1,
+    "e2e_p99_ms": 17007.4,
+    "wal_disk_mb_mean": 19556.16,
+    "active_scraped": 14
+  },
+  "paper_metrics_summary": {
+    "gap": {
+      "n_honest": 14,
+      "matched_blocks": 3222,
+      "total_blocks_seen": 3222,
+      "mean_ms": 555.4,
+      "p50_ms": 489.0,
+      "p90_ms": 1047.0,
+      "p99_ms": 1732.0,
+      "max_ms": 1763.0,
+      "tx_weighted_p50_ms": 678.0,
+      "tx_weighted_p99_ms": 1732.0
+    },
+    "deferred": {},
+    "overhead": {
+      "e2_overhead": {
+        "samples": 550,
+        "rss_mb_mean": 16750.66,
+        "rss_mb_max": 27339.44,
+        "evidence_entries_mean": null,
+        "evidence_entries_max": null,
+        "evidence_est_kb_mean": null,
+        "evidence_est_kb_max": null,
+        "final_checks_per_sec": null,
+        "final_check_us_per_call": null,
+        "final_check_cpu_pct": null,
+        "final_check_max_us": null,
+        "aba_instances_mean": null,
+        "aba_active_max": null,
+        "aba_cpu_pct": null,
+        "aba_est_kb_mean": null,
+        "gc_calls_per_sec": null,
+        "gc_us_per_call": null,
+        "gc_cpu_pct": null,
+        "gc_max_us": null,
+        "gc_pruned_total": null,
+        "wal_disk_mb_mean": 19556.16
+      }
+    }
+  },
+  "log_audit": {},
+  "logs_archive": "logs.tar.gz"
+}

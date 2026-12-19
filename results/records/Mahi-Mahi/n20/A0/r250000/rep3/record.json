@@ -1,0 +1,14 @@
+{
+  "schema": "paper_v4_run",
+  "timestamp_utc": "2026-12-17T03:02:25.139415+00:00",
+  "phase": 2,
+  "protocol": "Mahi-Mahi",
+  "commit": "65bc3aa",
+  "nodes": 20,
+  "mode": "A0",
+  "rate": 250000,
+  "rep": 3,
+  "status": "pruned_wall",
+  "pruned_due_to_wall_at_rate": 225000,
+  "note": "Skipped per user request (A0 capped at 225k)"
+}

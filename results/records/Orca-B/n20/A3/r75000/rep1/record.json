@@ -1,0 +1,113 @@
+{
+  "schema": "paper_v4_run",
+  "timestamp_utc": "2026-12-16T12:59:39.302499+00:00",
+  "phase": 1,
+  "protocol": "Orca-B",
+  "commit": "f59502f",
+  "nodes": 20,
+  "faults": 0,
+  "byzantine": 6,
+  "mode": "A3",
+  "rate": 75000,
+  "offered_rate": 75000,
+  "duration_s": 180,
+  "rep": 1,
+  "command": "fab remote --nodes=20 --rate=75000 --duration=180 --runs=1 --adversary=A3 --byzantine-ids=0,1,2,3,4,5 --delay-ms=5000 --seed=1 --header-size=1000",
+  "status": "complete",
+  "logs_archive": "logs.tar.gz",
+  "logs_archive_mb": 43.18,
+  "ok": true,
+  "achieve_ratio": 0.98,
+  "metrics": {
+    "exec_time_s": 183.0,
+    "cons_dur_s": 182.097,
+    "cons_tps": 73879,
+    "cons_bps": 37826089,
+    "cons_avg_ms": 1628,
+    "cons_p50_ms": 1432,
+    "cons_p99_ms": 3467,
+    "leader_commit_ms": 603.342,
+    "leader_interval_ms": 612.565,
+    "e2e_dur_s": 183.043,
+    "e2e_tps": 73497,
+    "e2e_bps": 37630585,
+    "e2e_avg_ms": 2939,
+    "e2e_p50_ms": 2422,
+    "e2e_p99_ms": 7766,
+    "steady_ratio": null,
+    "fallback_ratio": null,
+    "fallback_commit_ratio": null,
+    "aba_starts": 2360,
+    "aba_bps": 217276,
+    "aba_dur_p50_ms": 516.0,
+    "aba_dur_p99_ms": 911.0,
+    "rocksdb_disk_mb_mean": 1333.81
+  },
+  "health": {
+    "active_at_end": 20,
+    "expected_active": 20,
+    "commit_span_s": 180.2,
+    "tail_ratio": 0.954,
+    "zero_tail_buckets": 0,
+    "ok_liveness": true,
+    "ok_tail": true
+  },
+  "paper_metrics_summary": {
+    "gap": {
+      "n_honest": 14,
+      "matched_batches": 17763,
+      "total_batches_seen": 17763,
+      "mean_ms": 106.6,
+      "p50_ms": 98.5,
+      "p90_ms": 158.0,
+      "p99_ms": 200.2,
+      "max_ms": 2488.0
+    },
+    "deferred": {
+      "rule1_commit_pct": 71.89,
+      "rule2_commit_pct": 1.16,
+      "rule3_skip_pct": 26.96,
+      "rule1_commit_lat": {
+        "samples": 7712,
+        "mean_ms": 924.8,
+        "p50_ms": 683.7,
+        "p99_ms": 2757.8
+      },
+      "rule2_commit_lat": {
+        "samples": 124,
+        "mean_ms": 1914.3,
+        "p50_ms": 1138.5,
+        "p99_ms": 25226.1
+      }
+    },
+    "overhead": {
+      "aba_bps_pct": 0.5744,
+      "aba_dur_p50_ms": 516.0,
+      "aba_dur_p99_ms": 911.0,
+      "core_queue_30s_buckets": {},
+      "e2_overhead": {
+        "samples": 1008,
+        "rss_mb_mean": 55.94,
+        "rss_mb_max": 81.96,
+        "evidence_entries_mean": 3447.2,
+        "evidence_entries_max": 4173,
+        "evidence_est_kb_mean": 4006.4,
+        "evidence_est_kb_max": 4833,
+        "final_checks_per_sec": 263.3,
+        "final_check_us_per_call": 7.54,
+        "final_check_cpu_pct": 0.1985,
+        "final_check_max_us": 5547,
+        "aba_instances_mean": 0.5,
+        "aba_active_max": 2,
+        "aba_cpu_pct": 0.1223,
+        "aba_est_kb_mean": 17.3,
+        "gc_calls_per_sec": 3.62,
+        "gc_us_per_call": 479.89,
+        "gc_cpu_pct": 0.1735,
+        "gc_max_us": 3090,
+        "gc_pruned_total": 689324,
+        "rocksdb_disk_mb_mean": 1333.81
+      }
+    }
+  }
+}

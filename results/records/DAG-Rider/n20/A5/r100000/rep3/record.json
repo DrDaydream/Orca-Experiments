@@ -1,0 +1,77 @@
+{
+  "schema": "paper_v4_run",
+  "timestamp_utc": "2026-12-17T00:01:21.865938+00:00",
+  "phase": 1,
+  "protocol": "DAG-Rider",
+  "commit": "6924833",
+  "nodes": 20,
+  "faults": 0,
+  "byzantine": 6,
+  "mode": "A5",
+  "rate": 100000,
+  "offered_rate": 100000,
+  "duration_s": 180,
+  "rep": 3,
+  "command": "fab remote --nodes=20 --rate=100000 --duration=180 --runs=1 --adversary=A5 --delay-ms=5000 --seed=1",
+  "status": "complete",
+  "logs_archive": "logs.tar.gz",
+  "logs_archive_mb": 13.49,
+  "ok": true,
+  "achieve_ratio": 0.8483,
+  "metrics": {
+    "exec_time_s": 171.0,
+    "cons_dur_s": null,
+    "cons_tps": 85883,
+    "cons_bps": 43971949,
+    "cons_avg_ms": 27315,
+    "cons_p50_ms": 25867,
+    "cons_p99_ms": 44546,
+    "leader_commit_ms": 14690.0,
+    "leader_interval_ms": 21491.0,
+    "e2e_dur_s": null,
+    "e2e_tps": 84832,
+    "e2e_bps": 43434100,
+    "e2e_avg_ms": 32979,
+    "e2e_p50_ms": 31814,
+    "e2e_p99_ms": 57237,
+    "steady_ratio": 0.0,
+    "fallback_ratio": 100.0,
+    "fallback_commit_ratio": 75.0,
+    "aba_starts": null,
+    "aba_bps": null,
+    "aba_dur_p50_ms": null,
+    "aba_dur_p99_ms": null,
+    "rocksdb_disk_mb_mean": 642.06
+  },
+  "health": {
+    "active_at_end": 20,
+    "expected_active": 20,
+    "commit_span_s": 123.7,
+    "tail_ratio": 0.748,
+    "zero_tail_buckets": 0,
+    "ok_liveness": false,
+    "ok_tail": true
+  },
+  "paper_metrics_summary": {
+    "gap": {
+      "n_honest": 14,
+      "matched_batches": 14826,
+      "total_batches_seen": 14826,
+      "mean_ms": 128.3,
+      "p50_ms": 121.0,
+      "p90_ms": 213.0,
+      "p99_ms": 214.0,
+      "max_ms": 214.0
+    },
+    "deferred": {},
+    "overhead": {
+      "aba_bps_pct": null,
+      "aba_dur_p50_ms": null,
+      "aba_dur_p99_ms": null,
+      "core_queue_30s_buckets": {},
+      "e2_overhead": {
+        "rocksdb_disk_mb_mean": 642.06
+      }
+    }
+  }
+}
