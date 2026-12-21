@@ -189,6 +189,9 @@ def render_fig2_cross_paradigm(by_key, out_dir):
 
 
 def render_fig3_memory(main_recs, probe_recs, out_dir):
+    NARWHAL_WORKER_RSS_MB = 208.0
+    NARWHAL_PROTOS = {"Orca-B", "Orca-A", "Bullshark", "DAG-Rider"}
+
     rss_key = defaultdict(list)
     for r in main_recs + probe_recs:
         if r["mode"] in ("A0", "A1") and r.get("rss_mb_mean") is not None:
@@ -200,8 +203,8 @@ def render_fig3_memory(main_recs, probe_recs, out_dir):
             return f"{gb:.0f} GB" if abs(gb - round(gb)) < 0.05 else f"{gb:.1f} GB"
         return f"{y:.0f} MB"
 
-    yticks = [2, 5, 10, 25, 50, 100, 250, 1024, 5120, 20480, 51200]
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.6, 5.10), dpi=300, sharey=True)
+    yticks = [2, 5, 10, 25, 50, 100, 250, 500, 1024, 5120, 20480, 51200]
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.6, 5.20), dpi=300, sharey=True)
     fig.patch.set_facecolor("white")
 
     def plot_mem_panel(ax, mode, title, xlim):
@@ -216,27 +219,29 @@ def render_fig3_memory(main_recs, probe_recs, out_dir):
             rates = sorted(rt for (m, pr, rt) in rss_key if m == mode and pr == p)
             if not rates:
                 continue
+            worker_add = NARWHAL_WORKER_RSS_MB if p in NARWHAL_PROTOS else 0.0
             xs, ys, ymaxs, exs, eys = [], [], [], [], []
             for rt in rates:
                 items = rss_key[(mode, p, rt)]
                 xs.append(rt / 1000.0)
-                ys.append(statistics.median([x["rss_mb_mean"] for x in items]))
+                mean_mb = statistics.median([x["rss_mb_mean"] for x in items]) + worker_add
+                ys.append(mean_mb)
                 mx = [x["rss_mb_max"] for x in items if x.get("rss_mb_max") is not None]
-                ymaxs.append(statistics.median(mx) if mx else ys[-1])
+                ymaxs.append((statistics.median(mx) + worker_add) if mx else mean_mb)
                 if p in ("Orca-A", "Orca-B"):
                     ek = [x["ev_kb_mean"] for x in items if x.get("ev_kb_mean") is not None]
                     if ek:
                         exs.append(rt / 1000.0)
                         eys.append(statistics.median(ek) / 1024.0)
             col, mk = COLORS[p], MARKERS[p]
-            ax.plot(xs, ys, color=col, lw=2.25, marker=mk, markersize=7.2,
+            ax.plot(xs, ys, color=col, lw=2.25, marker=mk, markersize=7.0,
                     markerfacecolor=col, markeredgecolor="white", markeredgewidth=0.8,
                     zorder=6 if p.startswith("Orca") else 5)
-            ax.fill_between(xs, ys, ymaxs, color=col, alpha=0.12, zorder=3)
-            ax.plot(xs, ymaxs, color=col, lw=1.0, ls="--", alpha=0.65, zorder=4)
+            ax.fill_between(xs, ys, ymaxs, color=col, alpha=0.11, zorder=3)
+            ax.plot(xs, ymaxs, color=col, lw=0.95, ls="--", alpha=0.60, zorder=4)
             if exs:
-                ax.plot(exs, eys, color=col, lw=1.55, ls=":", marker=mk, markersize=5.6,
-                        markerfacecolor="white", markeredgecolor=col, markeredgewidth=1.2, zorder=5)
+                ax.plot(exs, eys, color=col, lw=1.60, ls=":", marker=mk, markersize=5.8,
+                        markerfacecolor="white", markeredgecolor=col, markeredgewidth=1.25, zorder=5)
 
         ax.set_yscale("log")
         ax.set_ylim(2.0, 75000)
@@ -248,28 +253,35 @@ def render_fig3_memory(main_recs, probe_recs, out_dir):
 
     plot_mem_panel(ax1, "A0", "(a) A0: Fault-Free (n=20)", (0, 290))
     plot_mem_panel(ax2, "A1", "(b) A1: Crash Faults, f=6 (n=20)", (0, 368))
-    ax1.set_ylabel("Memory Footprint (Log Scale)")
+    ax1.set_ylabel("Total Node Memory Footprint (Log Scale)")
 
+    # Panel (a) annotations
     ax1.text(132, 26000, "Mahi-Mahi: 0.6–25.8 GB\n(pk 42.0 GB)", fontsize=7.5, fontweight="bold",
              color="#B47600", ha="center", va="bottom", linespacing=1.15)
-    ax1.text(225, 4200, "Mysticeti: 0.5–19.2 GB\n(pk 25.1 GB)", fontsize=7.5, fontweight="bold",
+    ax1.text(226, 4200, "Mysticeti: 0.5–19.2 GB\n(pk 25.1 GB)", fontsize=7.5, fontweight="bold",
              color="#9B4575", ha="center", va="top", linespacing=1.15)
-    ax1.annotate("", xy=(75, 3300), xytext=(75, 145), arrowprops=dict(arrowstyle="<->", color="#475569", lw=1.2), zorder=6)
-    ax1.text(82, 700, "Primary RSS\n(15×–45× lower\nincl. ~208 MB worker)", fontsize=7.5, fontweight="bold", color="#334155", ha="left", va="center",
+    ax1.annotate("", xy=(75, 3400), xytext=(75, 385), arrowprops=dict(arrowstyle="<->", color="#475569", lw=1.2), zorder=6)
+    ax1.text(83, 1250, "15×–85× lower\nTotal Node RSS\n(flat vs. linear)", fontsize=7.5, fontweight="bold", color="#334155", ha="left", va="center",
              bbox=dict(boxstyle="round,pad=0.25", facecolor="#F8FAFC", edgecolor="#CBD5E1", alpha=0.95))
-    ax1.text(165, 152, "Orca-B: 87–89 MB | Orca-A: 74–75 MB", fontsize=7.4, fontweight="bold", color="#1E293B", ha="center", va="bottom")
-    ax1.text(155, 15.8, "Bullshark / DAG-Rider: 21–33 MB (flat)", fontsize=7.4, fontweight="bold", color="#0F5132", ha="center", va="top")
-    ax1.text(118, 6.4, "Orca Evidence State: 4.5–5.6 MB (bounded)", fontsize=7.3, fontweight="bold", color="#334155", ha="center", va="bottom")
+    ax1.text(182, 395, "Orca-B: 295–297 MB | Orca-A: 282–283 MB\n(Primary 74–89 MB + ~208 MB Narwhal Worker)",
+             fontsize=7.1, fontweight="bold", color="#1E293B", ha="center", va="bottom", linespacing=1.15)
+    ax1.text(145, 165, "Bullshark / DAG-Rider: 229–241 MB\n(Primary 21–33 MB + ~208 MB Worker)",
+             fontsize=7.1, fontweight="bold", color="#0F5132", ha="center", va="top", linespacing=1.15)
+    ax1.text(122, 6.8, "Orca In-Memory Evidence State:\nOrca-B 5.6 MB | Orca-A 4.5 MB (bounded)",
+             fontsize=7.2, fontweight="bold", color="#334155", ha="center", va="bottom", linespacing=1.15)
 
+    # Panel (b) annotations
     ax2.text(122, 26000, "Mahi-Mahi & Mysticeti\n0.4–21.5 GB (pk 36–37 GB)", fontsize=7.5, fontweight="bold",
              color="#7C2D12", ha="center", va="bottom", linespacing=1.15)
-    ax2.annotate("", xy=(75, 2900), xytext=(75, 72), arrowprops=dict(arrowstyle="<->", color="#475569", lw=1.2), zorder=6)
-    ax2.text(82, 480, "Primary RSS\n(15×–45× lower\nincl. ~208 MB worker)", fontsize=7.5, fontweight="bold", color="#334155", ha="left", va="center",
+    ax2.annotate("", xy=(75, 2900), xytext=(75, 315), arrowprops=dict(arrowstyle="<->", color="#475569", lw=1.2), zorder=6)
+    ax2.text(83, 1050, "15×–85× lower\nTotal Node RSS\n(flat vs. linear)", fontsize=7.5, fontweight="bold", color="#334155", ha="left", va="center",
              bbox=dict(boxstyle="round,pad=0.25", facecolor="#F8FAFC", edgecolor="#CBD5E1", alpha=0.95))
-    ax2.text(220, 78, "Orca-B: 46–48 MB | Orca-A: 44–48 MB\n(flat across 10k–350k)", fontsize=7.3,
-             fontweight="bold", color="#1E293B", ha="center", va="bottom", linespacing=1.15)
-    ax2.text(215, 12.2, "Bullshark / DAG-Rider: 17–25 MB (flat)", fontsize=7.4, fontweight="bold", color="#0F5132", ha="center", va="top")
-    ax2.text(132, 4.9, "Orca Evidence State: 2.9–3.7 MB (bounded)", fontsize=7.3, fontweight="bold", color="#334155", ha="center", va="bottom")
+    ax2.text(238, 330, "Orca-B/A: 252–256 MB (flat across 10k–350k)\n(Primary 44–48 MB + ~208 MB Narwhal Worker)",
+             fontsize=7.1, fontweight="bold", color="#1E293B", ha="center", va="bottom", linespacing=1.15)
+    ax2.text(215, 165, "Bullshark / DAG-Rider: 225–233 MB\n(Primary 17–25 MB + ~208 MB Worker)",
+             fontsize=7.1, fontweight="bold", color="#0F5132", ha="center", va="top", linespacing=1.15)
+    ax2.text(155, 4.9, "Orca In-Memory Evidence State:\nOrca-B 3.6–3.7 MB | Orca-A 2.9 MB (bounded)",
+             fontsize=7.2, fontweight="bold", color="#334155", ha="center", va="bottom", linespacing=1.15)
 
     proto_handles = [
         Line2D([0], [0], color=COLORS[p], lw=2.25, marker=MARKERS[p], markersize=7.4,
@@ -277,7 +289,7 @@ def render_fig3_memory(main_recs, probe_recs, out_dir):
         for p in ALL_PROTOS
     ]
     style_handles = [
-        Line2D([0], [0], color="#334155", lw=2.1, ls="-", label="Solid: Mean RSS (Cross-Rep Median)"),
+        Line2D([0], [0], color="#334155", lw=2.1, ls="-", label="Solid: Total Node Mean RSS (incl. ~208 MB Narwhal Worker)"),
         Line2D([0], [0], color="#334155", lw=1.05, ls="--", label="Dashed + Band: Peak (Max) RSS"),
         Line2D([0], [0], color="#334155", lw=1.55, ls=":", marker="o", markersize=5.6,
                markerfacecolor="white", markeredgecolor="#334155", markeredgewidth=1.2, label="Dotted (Hollow): Orca In-Memory Evidence State"),
@@ -287,11 +299,10 @@ def render_fig3_memory(main_recs, probe_recs, out_dir):
                       columnspacing=1.4, handletextpad=0.5, fontsize=8.6)
     fig.add_artist(leg1)
     fig.legend(handles=style_handles, loc="upper center", bbox_to_anchor=(0.5, 0.922),
-               ncol=3, frameon=False, columnspacing=1.8, handletextpad=0.5, fontsize=8.0)
+               ncol=3, frameon=False, columnspacing=1.3, handletextpad=0.45, fontsize=7.8)
     plt.tight_layout(rect=[0.0, 0.0, 1.0, 0.865])
-    for name in ("fig3_memory_e2_a0_a1", "fig_proto_memory_e2"):
-        for ext in ("png", "pdf"):
-            fig.savefig(out_dir / f"{name}.{ext}", dpi=300)
+    for ext in ("png", "pdf"):
+        fig.savefig(out_dir / f"fig3_memory_e2_a0_a1.{ext}", dpi=300)
     plt.close(fig)
 
 
