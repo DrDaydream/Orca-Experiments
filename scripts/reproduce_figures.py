@@ -103,7 +103,7 @@ def render_fig1_certified(by_key, bs_a3_fixed, out_dir):
         "A0": "(a) A0: Fault-Free (n=20)",
         "A1": "(b) A1: Crash Faults, f=6 (n=20)",
         "A3": "(c) A3: 5s Leader Delay, f=6 (n=20)",
-        "A5": "(d) A5: Adaptive 5s Delay, f=6 (n=20)",
+        "A5": "(d) A5: Network-Wide 5s Delay, f=6 (n=20)",
     }
     xlims = {"A0": (0, 200), "A1": (0, 208), "A3": (0, 152), "A5": (0, 128)}
     ylims = {"A0": (0, 8.8), "A1": (0, 18.8), "A3": (0, 25.5), "A5": (0, 58.0)}
@@ -153,7 +153,7 @@ def render_fig2_cross_paradigm(by_key, out_dir):
         "A0": "(a) A0: Fault-Free (n=20)",
         "A1": "(b) A1: Crash Faults, f=6 (n=20)",
         "A3": "(c) A3: 5s Leader Delay, f=6 (n=20)",
-        "A5": "(d) A5: Adaptive 5s Delay, f=6 (n=20)",
+        "A5": "(d) A5: Network-Wide 5s Delay, f=6 (n=20)",
     }
     xlims = {"A0": (0, 208), "A1": (0, 212), "A3": (0, 152), "A5": (0, 128)}
     ylims = {"A0": (0, 6.4), "A1": (0, 17.2), "A3": (0, 26.0), "A5": (0, 82.0)}
@@ -255,7 +255,7 @@ def render_fig3_memory(main_recs, probe_recs, out_dir):
     ax1.text(225, 4200, "Mysticeti: 0.5–19.2 GB\n(pk 25.1 GB)", fontsize=7.5, fontweight="bold",
              color="#9B4575", ha="center", va="top", linespacing=1.15)
     ax1.annotate("", xy=(75, 3300), xytext=(75, 145), arrowprops=dict(arrowstyle="<->", color="#475569", lw=1.2), zorder=6)
-    ax1.text(82, 700, "~70×–290×\nlower RSS", fontsize=7.5, fontweight="bold", color="#334155", ha="left", va="center",
+    ax1.text(82, 700, "Primary RSS\n(15×–45× lower\nincl. ~208 MB worker)", fontsize=7.5, fontweight="bold", color="#334155", ha="left", va="center",
              bbox=dict(boxstyle="round,pad=0.25", facecolor="#F8FAFC", edgecolor="#CBD5E1", alpha=0.95))
     ax1.text(165, 152, "Orca-B: 87–89 MB | Orca-A: 74–75 MB", fontsize=7.4, fontweight="bold", color="#1E293B", ha="center", va="bottom")
     ax1.text(155, 15.8, "Bullshark / DAG-Rider: 21–33 MB (flat)", fontsize=7.4, fontweight="bold", color="#0F5132", ha="center", va="top")
@@ -264,9 +264,9 @@ def render_fig3_memory(main_recs, probe_recs, out_dir):
     ax2.text(122, 26000, "Mahi-Mahi & Mysticeti\n0.4–21.5 GB (pk 36–37 GB)", fontsize=7.5, fontweight="bold",
              color="#7C2D12", ha="center", va="bottom", linespacing=1.15)
     ax2.annotate("", xy=(75, 2900), xytext=(75, 72), arrowprops=dict(arrowstyle="<->", color="#475569", lw=1.2), zorder=6)
-    ax2.text(82, 480, "~90×–450×\nlower RSS", fontsize=7.5, fontweight="bold", color="#334155", ha="left", va="center",
+    ax2.text(82, 480, "Primary RSS\n(15×–45× lower\nincl. ~208 MB worker)", fontsize=7.5, fontweight="bold", color="#334155", ha="left", va="center",
              bbox=dict(boxstyle="round,pad=0.25", facecolor="#F8FAFC", edgecolor="#CBD5E1", alpha=0.95))
-    ax2.text(220, 78, "Orca-B: 46–48 MB | Orca-A: 44–48 MB\n(flat across 10k–350k!)", fontsize=7.3,
+    ax2.text(220, 78, "Orca-B: 46–48 MB | Orca-A: 44–48 MB\n(flat across 10k–350k)", fontsize=7.3,
              fontweight="bold", color="#1E293B", ha="center", va="bottom", linespacing=1.15)
     ax2.text(215, 12.2, "Bullshark / DAG-Rider: 17–25 MB (flat)", fontsize=7.4, fontweight="bold", color="#0F5132", ha="center", va="top")
     ax2.text(132, 4.9, "Orca Evidence State: 2.9–3.7 MB (bounded)", fontsize=7.3, fontweight="bold", color="#334155", ha="center", va="bottom")
@@ -308,7 +308,7 @@ def render_fig4_stacked_1x4(main_recs, out_dir):
         ("A0", "(a) A0: Fault-Free\n(100k tx/s)", 8.0),
         ("A1", "(b) A1: Crash f=6\n(100k tx/s)", 16.0),
         ("A3", "(c) A3: 5s Delay\n(100k tx/s)", 34.0),
-        ("A5", "(d) A5: Adaptive 5s\n(100k tx/s)", 96.0),
+        ("A5", "(d) A5: Network-Wide 5s\n(100k tx/s)", 96.0),
     ]
     short = {"Orca-B": "Orca-B", "Orca-A": "Orca-A", "Bullshark": "Bull.", "DAG-Rider": "DAG-R", "Mysticeti": "Myst.", "Mahi-Mahi": "Mahi."}
     bw = 0.62
@@ -529,27 +529,42 @@ def render_fig_appendix_fork(main_recs, out_dir):
     plt.close(fig)
 
 
-def render_fig6_e3_deferred(main_recs, out_dir):
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.4, 4.95), dpi=300, gridspec_kw={"width_ratios": [1.05, 1.0]})
+def render_fig6_e3_deferred(main_recs, e3_200ms_recs, out_dir):
+    """Main-body Fig. 6: E3 decision path share & Deferred vs. Recovery finalization latency @ 100k."""
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14.4, 5.15), dpi=300, gridspec_kw={"width_ratios": [1.06, 1.08]})
     fig.patch.set_facecolor("white")
-    modes = ["A0", "A1", "A3", "A5"]
-    mode_labels = ["A0\n(Fault-Free)", "A1\n(Crash f=6)", "A3\n(5s Delay)", "A5\n(Adaptive 5s)"]
 
-    def get_def(proto, mode, rate=100000):
-        items = [r["deferred"] for r in main_recs if r["protocol"] == proto and r["mode"] == mode and r["rate"] == rate and r.get("deferred")]
+    modes = ["A0", "A3_d200", "A1", "A3", "A5"]
+    mode_labels = ["A0\n(Fault-Free)", "A3 (200ms)\n(1-Rd Delay)", "A1\n(Crash f=6)", "A3 (5s)\n(Severe Delay)", "A5 (5s)\n(Network 5s)"]
+
+    def get_stats(proto, key):
+        if key == "A3_d200":
+            items = [r["deferred"] for r in e3_200ms_recs if r["protocol"] == proto and r["mode"] == "A3" and r.get("deferred")]
+        else:
+            items = [r["deferred"] for r in main_recs if r["protocol"] == proto and r["mode"] == key and r["rate"] == 100000 and r.get("deferred")]
         def med_k(k):
             vals = [d[k] for d in items if k in d and isinstance(d[k], (int, float))]
             return robust_center(vals) if vals else 0.0
         def med_lat(k, sub):
             vals = [d[k][sub] for d in items if k in d and isinstance(d[k], dict) and d[k].get(sub) is not None]
             return robust_center(vals) / 1000.0 if vals else None
-        r1, r2, r3c, r3s = med_k("rule1_commit_pct"), med_k("rule2_commit_pct"), med_k("rule3_commit_pct"), med_k("rule3_skip_pct")
+        r1 = med_k("rule1_commit_pct")
+        r2 = med_k("rule2_commit_pct")
+        r3c = med_k("rule3_commit_pct")
+        r3s = med_k("rule3_skip_pct")
         tot = r1 + r2 + r3c + r3s
         if tot > 0:
             r1, r2, r3c, r3s = [100.0 * v / tot for v in (r1, r2, r3c, r3s)]
-        return {"r1_pct": r1, "r2_pct": r2 + r3c, "r3s_pct": r3s,
-                "r1_p50": med_lat("rule1_commit_lat", "p50_ms"), "r1_p99": med_lat("rule1_commit_lat", "p99_ms")}
+        return {
+            "r1_pct": r1, "r2_pct": r2, "r3_pct": r3c + r3s,
+            "r1_p50": med_lat("rule1_commit_lat", "p50_ms"),
+            "r2_p50": med_lat("rule2_commit_lat", "p50_ms"),
+            "r2_p99": med_lat("rule2_commit_lat", "p99_ms"),
+            "r3_p50": med_lat("rule3_final_lat", "p50_ms"),
+            "r3_p99": med_lat("rule3_final_lat", "p99_ms"),
+        }
 
+    # Panel (a): Decision Path Share
     ax1.set_facecolor("white")
     ax1.grid(axis="y", linestyle=":", linewidth=0.85, color="#C8D1DA", zorder=0)
     ax1.set_axisbelow(True)
@@ -559,82 +574,190 @@ def render_fig6_e3_deferred(main_recs, out_dir):
     c_r1, c_r2, c_r3 = "#0072B2", "#E69F00", "#94A3B8"
     bw = 0.34
     for mi, mode in enumerate(modes):
-        for proto, dx in [("Orca-B", -bw/2 - 0.025), ("Orca-A", bw/2 + 0.025)]:
-            st = get_def(proto, mode)
+        for proto, dx in [("Orca-B", -bw/2 - 0.022), ("Orca-A", bw/2 + 0.022)]:
+            st = get_stats(proto, mode)
             x = mi + dx
             ax1.bar(x, st["r1_pct"], width=bw, facecolor=c_r1, edgecolor="#1E293B", lw=0.8, alpha=0.92, zorder=4)
             ax1.bar(x, st["r2_pct"], bottom=st["r1_pct"], width=bw, facecolor=c_r2, edgecolor="#1E293B", lw=0.8, alpha=0.92, hatch="///", zorder=4)
-            ax1.bar(x, st["r3s_pct"], bottom=st["r1_pct"] + st["r2_pct"], width=bw, facecolor=c_r3, edgecolor="#1E293B", lw=0.8, alpha=0.55, hatch="...", zorder=4)
+            ax1.bar(x, st["r3_pct"], bottom=st["r1_pct"] + st["r2_pct"], width=bw, facecolor=c_r3, edgecolor="#1E293B", lw=0.8, alpha=0.58, hatch="...", zorder=4)
             if st["r1_pct"] >= 15:
-                ax1.text(x, st["r1_pct"]*0.5, f"{st['r1_pct']:.0f}%", ha="center", va="center", fontsize=7.3, fontweight="bold", color="white", zorder=6)
+                ax1.text(x, st["r1_pct"]*0.5, f"{st['r1_pct']:.0f}%", ha="center", va="center", fontsize=7.2, fontweight="bold", color="white", zorder=6)
             if st["r2_pct"] >= 10:
-                ax1.text(x, st["r1_pct"] + st["r2_pct"]*0.5, f"{st['r2_pct']:.0f}%", ha="center", va="center", fontsize=7.2, fontweight="bold", color="#1E293B", zorder=6)
-            if st["r3s_pct"] >= 10:
-                ax1.text(x, st["r1_pct"] + st["r2_pct"] + st["r3s_pct"]*0.5, f"{st['r3s_pct']:.0f}%", ha="center", va="center", fontsize=7.2, fontweight="bold", color="#1E293B", zorder=6)
-            ax1.text(x, 101.8, "B" if proto == "Orca-B" else "A", ha="center", va="bottom", fontsize=7.4, fontweight="bold", color=COLORS[proto], zorder=6)
+                ax1.text(x, st["r1_pct"] + st["r2_pct"]*0.5, f"{st['r2_pct']:.0f}%", ha="center", va="center", fontsize=7.0, fontweight="bold", color="#1E293B", zorder=6)
+            if st["r3_pct"] >= 8.5:
+                ax1.text(x, st["r1_pct"] + st["r2_pct"] + st["r3_pct"]*0.5, f"{st['r3_pct']:.0f}%", ha="center", va="center", fontsize=6.8, fontweight="bold", color="#1E293B", zorder=6)
+            ax1.text(x, 101.6, "B" if proto == "Orca-B" else "A", ha="center", va="bottom", fontsize=7.2, fontweight="bold", color=COLORS[proto], zorder=6)
 
-    ax1.axhline(70.0, color="#DC2626", lw=1.1, ls="--", alpha=0.80, zorder=5)
-    ax1.text(3.52, 70.0, "1 − f/n\n= 70%", ha="left", va="center", fontsize=7.0, fontweight="bold", color="#B91C1C",
-             linespacing=1.05, bbox=dict(boxstyle="round,pad=0.20", facecolor="#FEF2F2", edgecolor="#FCA5A5", alpha=0.96), zorder=7)
+    ax1.axvline(1.5, color="#64748B", lw=1.0, ls=":", zorder=2)
+    ax1.axhline(70.0, color="#DC2626", lw=1.1, ls="--", alpha=0.82, zorder=5)
+    ax1.text(4.48, 70.0, "1 − f/n\n= 70%", ha="left", va="center", fontsize=6.9, fontweight="bold", color="#B91C1C",
+             linespacing=1.05, bbox=dict(boxstyle="round,pad=0.18", facecolor="#FEF2F2", edgecolor="#FCA5A5", alpha=0.96), zorder=7)
     ax1.set_xticks(range(len(modes)))
     ax1.set_xticklabels(mode_labels, fontweight="bold")
     ax1.set_ylim(0, 111)
-    ax1.set_xlim(-0.55, 4.02)
+    ax1.set_xlim(-0.55, 5.05)
     ax1.set_ylabel("Leader Slot Outcome Share (%)")
     ax1.set_title("(a) E3: Leader Slot Decision Path Share @ 100k", pad=10)
 
+    # Panel (b): Deferred vs Recovery Finalization Latency
     ax2.set_facecolor("white")
     ax2.grid(axis="y", which="major", linestyle=":", linewidth=0.85, color="#C8D1DA", zorder=0)
     ax2.grid(axis="y", which="minor", linestyle=":", linewidth=0.40, color="#EEF2F6", zorder=0)
     ax2.set_axisbelow(True)
     ax2.spines["top"].set_visible(False)
     ax2.spines["right"].set_visible(False)
-    for mi, mode in enumerate(modes):
-        for proto, dx in [("Orca-B", -bw/2 - 0.025), ("Orca-A", bw/2 + 0.025)]:
-            st = get_def(proto, mode)
-            x, col, p50, p99 = mi + dx, COLORS[proto], st["r1_p50"], st["r1_p99"]
-            ax2.bar(x, p50, width=bw, facecolor=col, edgecolor="#1E293B", lw=0.85, alpha=0.90, zorder=4)
-            if p99 is not None and p99 > p50:
-                ax2.plot([x, x], [p50, p99], color="#1E293B", lw=1.4, zorder=5)
-                ax2.plot([x - 0.11, x + 0.11], [p99, p99], color="#1E293B", lw=1.4, zorder=5)
-                lbl = f"{p50:.2f}s\n({p99:.1f}s)" if p50 < 1.0 else f"{p50:.1f}s\n({p99:.1f}s)"
-                ax2.text(x, p99 * 1.15, lbl, ha="center", va="bottom", fontsize=6.7, fontweight="bold", color="#1E293B", linespacing=1.05, zorder=6)
 
+    bw2 = 0.24
+    for mi, mode in enumerate(modes):
+        st_b = get_stats("Orca-B", mode)
+        st_a = get_stats("Orca-A", mode)
+        has_r2 = st_b["r2_p50"] is not None and st_a["r2_p50"] is not None
+        if has_r2:
+            r2_p50 = 0.5 * (st_b["r2_p50"] + st_a["r2_p50"])
+            r2_p99 = 0.5 * ((st_b["r2_p99"] or r2_p50) + (st_a["r2_p99"] or r2_p50))
+            xs = [mi - bw2 - 0.02, mi, mi + bw2 + 0.02]
+            ax2.bar(xs[0], r2_p50, width=bw2, facecolor=c_r2, edgecolor="#1E293B", lw=0.8, alpha=0.92, hatch="///", zorder=4)
+            # Show P99 whisker for well-populated Deferred modes (A0 & A3 200ms); keep A3 5s (~2% sample) clean at P50
+            if mode in ("A0", "A3_d200") and r2_p99 > r2_p50:
+                ax2.plot([xs[0], xs[0]], [r2_p50, r2_p99], color="#78350F", lw=1.25, zorder=5)
+                ax2.plot([xs[0]-0.07, xs[0]+0.07], [r2_p99, r2_p99], color="#78350F", lw=1.25, zorder=5)
+                ax2.text(xs[0], r2_p99*1.12, f"{r2_p50:.2f}s", ha="center", va="bottom", fontsize=6.5, fontweight="bold", color="#78350F", zorder=6)
+            else:
+                ax2.text(xs[0], r2_p50*1.14, f"{r2_p50:.2f}s", ha="center", va="bottom", fontsize=6.5, fontweight="bold", color="#78350F", zorder=6)
+            xb, xa = xs[1], xs[2]
+        else:
+            xb, xa = mi - bw2/2 - 0.02, mi + bw2/2 + 0.02
+
+        for x, st, col in [(xb, st_b, COLORS["Orca-B"]), (xa, st_a, COLORS["Orca-A"])]:
+            p50, p99 = st["r3_p50"], st["r3_p99"]
+            if p50 is None:
+                continue
+            ax2.bar(x, p50, width=bw2, facecolor=col, edgecolor="#1E293B", lw=0.8, alpha=0.90, zorder=4)
+            if p99 is not None and p99 > p50:
+                ax2.plot([x, x], [p50, p99], color="#1E293B", lw=1.3, zorder=5)
+                ax2.plot([x-0.07, x+0.07], [p99, p99], color="#1E293B", lw=1.3, zorder=5)
+                lbl = f"{p50:.1f}s\n({p99:.1f}s)"
+                ax2.text(x, p99*1.12, lbl, ha="center", va="bottom", fontsize=6.1, fontweight="bold", color="#1E293B", linespacing=1.02, zorder=6)
+
+        if st_b["r1_p50"] is not None:
+            ax2.plot([mi - 0.34, mi + 0.34], [st_b["r1_p50"], st_b["r1_p50"]], color="#0F172A", lw=1.5, ls="--", zorder=7)
+            ax2.plot([mi], [st_b["r1_p50"]], marker="D", markersize=4.8, color="#0F172A", markerfacecolor="white", markeredgewidth=1.2, zorder=8)
+
+    ax2.axvline(1.5, color="#64748B", lw=1.0, ls=":", zorder=2)
     ax2.annotate(
-        "A5: Orca-B P99 9.5s\nvs. Orca-A 39.5s (4.2× tighter!)",
-        xy=(2.82, 9.5), xytext=(1.55, 25.0),
-        fontsize=7.3, fontweight="bold", color="#9A3412", ha="center", va="center",
-        bbox=dict(boxstyle="round,pad=0.26", facecolor="#FFF7ED", edgecolor="#FDBA74", alpha=0.95),
-        arrowprops=dict(arrowstyle="->", color="#D55E00", lw=1.1, connectionstyle="arc3,rad=-0.12"), zorder=7,
+        "A5 Recovery P99:\nOrca-B 14.2s vs. Orca-A 44.4s\n(3.1× tighter via ABA)",
+        xy=(3.86, 14.5), xytext=(2.42, 48.0),
+        fontsize=7.0, fontweight="bold", color="#9A3412", ha="center", va="center",
+        bbox=dict(boxstyle="round,pad=0.26", facecolor="#FFF7ED", edgecolor="#FDBA74", alpha=0.96),
+        arrowprops=dict(arrowstyle="->", color="#D55E00", lw=1.1, connectionstyle="arc3,rad=0.14"),
+        zorder=9,
     )
     ax2.set_yscale("log")
-    ax2.set_ylim(0.2, 110)
-    ax2.yaxis.set_major_locator(FixedLocator([0.25, 0.5, 1, 2, 5, 10, 25, 50]))
+    ax2.set_ylim(0.25, 130)
+    ax2.yaxis.set_major_locator(FixedLocator([0.25, 0.5, 1, 2, 5, 10, 25, 50, 100]))
     ax2.yaxis.set_major_formatter(FuncFormatter(lambda y, _: f"{y:g}s"))
     ax2.set_xticks(range(len(modes)))
     ax2.set_xticklabels(mode_labels, fontweight="bold")
-    ax2.set_xlim(-0.55, 3.55)
-    ax2.set_ylabel("Rule 1 Leader Commit Latency (s, Log)")
-    ax2.set_title("(b) E3: Rule 1 Commit Latency (Bar=P50, Whisker=P99)", pad=10)
+    ax2.set_xlim(-0.55, 4.55)
+    ax2.set_ylabel("Path Finalization Latency (s, Log)")
+    ax2.set_title("(b) E3: Deferred vs. Recovery Finalization Latency (P50 / P99)", pad=10)
 
     leg_handles = [
         Patch(facecolor=c_r1, edgecolor="#1E293B", label="(a) Rule 1 Fast Commit"),
-        Patch(facecolor=c_r2, edgecolor="#1E293B", hatch="///", label="(a) Rule 2/3 Deferred Recovery"),
-        Patch(facecolor=c_r3, edgecolor="#1E293B", alpha=0.55, hatch="...", label="(a) Rule 3 Clean Skip"),
-        Patch(facecolor=COLORS["Orca-B"], edgecolor="#1E293B", label="(b) Orca-B (B = Left Bar)"),
-        Patch(facecolor=COLORS["Orca-A"], edgecolor="#1E293B", label="(b) Orca-A (A = Right Bar)"),
+        Patch(facecolor=c_r2, edgecolor="#1E293B", hatch="///", label="(a,b) Rule 2 Deferred"),
+        Patch(facecolor=c_r3, edgecolor="#1E293B", alpha=0.58, hatch="...", label="(a) Rule 3 Recovery"),
+        Patch(facecolor=COLORS["Orca-B"], edgecolor="#1E293B", label="(b) Rule 3 Rec. — Orca-B"),
+        Patch(facecolor=COLORS["Orca-A"], edgecolor="#1E293B", label="(b) Rule 3 Rec. — Orca-A"),
+        Line2D([0], [0], color="#0F172A", lw=1.4, ls="--", marker="D", markersize=4.6, markerfacecolor="white", label="(b) Rule 1 Fast P50"),
     ]
-    fig.legend(handles=leg_handles, loc="upper center", bbox_to_anchor=(0.5, 0.992),
-               ncol=5, frameon=True, facecolor="#F8FAFC", edgecolor="#D0D7DE",
-               columnspacing=1.1, handletextpad=0.45, fontsize=7.8)
+    fig.legend(handles=leg_handles, loc="upper center", bbox_to_anchor=(0.5, 0.995),
+               ncol=6, frameon=True, facecolor="#F8FAFC", edgecolor="#D0D7DE",
+               columnspacing=0.95, handletextpad=0.40, fontsize=7.4)
     plt.tight_layout(rect=[0.0, 0.0, 1.0, 0.895])
     for ext in ("png", "pdf"):
         fig.savefig(out_dir / f"fig6_e3_deferred_breakdown.{ext}", dpi=300)
     plt.close(fig)
 
 
+def render_fig_appendix_bs_timeout(main_recs, fixed_a3_recs, bs_sens_recs, out_dir):
+    """Appendix figure: Bullshark steady-leader timeout sensitivity (200ms, 1000ms, 5000ms) vs. Orca @ 100k."""
+    if not bs_sens_recs:
+        return
+    fig, ax = plt.subplots(1, 1, figsize=(8.2, 4.45), dpi=300)
+    fig.patch.set_facecolor("white")
+    ax.set_facecolor("white")
+    ax.grid(axis="y", linestyle=":", linewidth=0.85, color="#C8D1DA", zorder=0)
+    ax.set_axisbelow(True)
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
+
+    def med_ms(lst):
+        vals = [r["e2e_avg_ms"] / 1000.0 for r in lst if r.get("e2e_avg_ms") is not None]
+        if not vals:
+            return None, 0.0, 0.0
+        c = robust_center(vals)
+        if len(vals) >= 3:
+            q25, q75 = np.percentile(vals, [25, 75])
+            return c, max(0.0, c - float(q25)), max(0.0, float(q75) - c)
+        return c, 0.0, 0.0
+
+    bar_specs = [
+        ("Orca-B (No Timeout)", COLORS["Orca-B"], 0.92, None),
+        ("Orca-A (No Timeout)", COLORS["Orca-A"], 0.92, None),
+        ("Bullshark (200 ms)", "#6EE7B7", 0.95, "//"),
+        ("Bullshark (1,000 ms)", "#10B981", 0.92, "\\\\"),
+        ("Bullshark (5,000 ms)", COLORS["Bullshark"], 0.92, None),
+    ]
+    bw = 0.15
+    offsets = np.linspace(-2*bw - 0.02, 2*bw + 0.02, 5)
+    groups = [
+        ("A1: Crash Faults (f=6, 100k)", [
+            [r for r in main_recs if r["protocol"]=="Orca-B" and r["mode"]=="A1" and r["rate"]==100000],
+            [r for r in main_recs if r["protocol"]=="Orca-A" and r["mode"]=="A1" and r["rate"]==100000],
+            [r for r in bs_sens_recs if r["mode"]=="A1" and r.get("max_header_delay")==200],
+            [r for r in bs_sens_recs if r["mode"]=="A1" and r.get("max_header_delay")==1000],
+            [r for r in main_recs if r["protocol"]=="Bullshark" and r["mode"]=="A1" and r["rate"]==100000],
+        ]),
+        ("A3: Symmetric Fixed-f 5s Delay (100k)", [
+            [r for r in main_recs if r["protocol"]=="Orca-B" and r["mode"]=="A3" and r["rate"]==100000],
+            [r for r in main_recs if r["protocol"]=="Orca-A" and r["mode"]=="A3" and r["rate"]==100000],
+            [r for r in bs_sens_recs if r["mode"]=="A3" and r.get("max_header_delay")==200],
+            [r for r in bs_sens_recs if r["mode"]=="A3" and r.get("max_header_delay")==1000],
+            [r for r in fixed_a3_recs if r["rate"]==100000],
+        ]),
+    ]
+
+    for gi, (glabel, sets) in enumerate(groups):
+        for bi, ((lbl, col, alp, ht), recs) in enumerate(zip(bar_specs, sets)):
+            c, lo, hi = med_ms(recs)
+            if c is None:
+                continue
+            x = gi + offsets[bi]
+            ax.bar(x, c, width=bw, facecolor=col, edgecolor="#1E293B", lw=0.85, alpha=alp, hatch=ht, zorder=4)
+            if hi > 0 or lo > 0:
+                ax.errorbar([x], [c], yerr=[[lo], [hi]], fmt="none", ecolor="#1E293B", elinewidth=1.2, capsize=3, zorder=6)
+            ax.text(x, c + hi + 0.25, f"{c:.2f}s", ha="center", va="bottom", fontsize=7.2, fontweight="bold", color="#1E293B", zorder=7)
+
+    ax.axvline(0.5, color="#CBD5E1", lw=1.0, ls="--", zorder=1)
+    ax.set_xticks([0, 1])
+    ax.set_xticklabels([g[0] for g in groups], fontweight="bold", fontsize=9.0)
+    ax.set_ylim(0, 11.6)
+    ax.set_xlim(-0.52, 1.52)
+    ax.set_ylabel("End-to-End Latency (s)")
+    ax.set_title("Appendix: Bullshark Leader-Timeout Sensitivity vs. Timeout-Free Orca (n=20, 100k)", pad=10)
+
+    handles = [Patch(facecolor=col, edgecolor="#1E293B", alpha=alp, hatch=ht, label=lbl) for lbl, col, alp, ht in bar_specs]
+    fig.legend(handles=handles, loc="upper center", bbox_to_anchor=(0.5, 0.992),
+               ncol=5, frameon=True, facecolor="#F8FAFC", edgecolor="#D0D7DE",
+               columnspacing=0.9, handletextpad=0.40, fontsize=7.4)
+    plt.tight_layout(rect=[0.0, 0.0, 1.0, 0.90])
+    for ext in ("png", "pdf"):
+        fig.savefig(out_dir / f"fig_appendix_bs_timeout.{ext}", dpi=300)
+    plt.close(fig)
+
+
 def main():
-    p = argparse.ArgumentParser(description="Reproduce all n=20 evaluation figures (Figs. 1-6).")
+    p = argparse.ArgumentParser(description="Reproduce all n=20 evaluation figures (Figs. 1-6 + Appendix).")
     p.add_argument("--snapshot", default=str(Path(__file__).resolve().parent.parent / "results" / "tables" / "n20_master_snapshot.json"))
     p.add_argument("--out-dir", default=str(Path(__file__).resolve().parent.parent / "results" / "figures"))
     args = p.parse_args()
@@ -646,6 +769,8 @@ def main():
     main_recs = snap["main"]
     probe_recs = snap.get("probe", [])
     fixed_a3_recs = snap.get("bs_a3_fixed_f", [])
+    e3_200ms_recs = snap.get("e3_200ms", [])
+    bs_sens_recs = snap.get("bs_timeout_sens", [])
 
     by_key = defaultdict(lambda: defaultdict(list))
     for r in main_recs:
@@ -662,9 +787,10 @@ def main():
     render_fig3_memory(main_recs, probe_recs, out_dir)
     render_fig4_stacked_1x4(main_recs, out_dir)
     render_fig5_e4_gap(main_recs, out_dir)
+    render_fig6_e3_deferred(main_recs, e3_200ms_recs, out_dir)
     render_fig_appendix_fork(main_recs, out_dir)
-    render_fig6_e3_deferred(main_recs, out_dir)
-    print(f"ALL 6 FIGURES (PNG+PDF) REPRODUCED CLEANLY in {out_dir}")
+    render_fig_appendix_bs_timeout(main_recs, fixed_a3_recs, bs_sens_recs, out_dir)
+    print(f"ALL 8 FIGURES (PNG+PDF) REPRODUCED CLEANLY in {out_dir}")
 
 
 if __name__ == "__main__":
