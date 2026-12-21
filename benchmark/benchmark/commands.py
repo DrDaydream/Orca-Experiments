@@ -39,19 +39,10 @@ class CommandMaker:
         assert isinstance(debug, bool)
         v = '-vvv' if debug else '-vv'
         if adversary_config is not None:
-            return (f'{adversary_environment(adversary_config)}ORCA_FAULTS=0 '
+            return (f'{adversary_environment(adversary_config)}'
                     f'./node {v} run --keys {keys} --committee {committee} '
                     f'--store {store} --parameters {parameters} primary')
-        rule3_behavior = environ.get('ORCA_RULE3_BEHAVIOR', 'mixed').lower()
-        if rule3_behavior not in {'mixed', 'silent', 'participate'}:
-            raise ValueError('ORCA_RULE3_BEHAVIOR must be mixed, silent, or participate')
-        adversary_seed = environ.get('ORCA_ADVERSARY_SEED', '0')
-        if (not adversary_seed.isascii() or not adversary_seed.isdigit()
-                or int(adversary_seed) > 2**64 - 1):
-            raise ValueError('ORCA_ADVERSARY_SEED must be an unsigned 64-bit integer')
-        return (f'ORCA_FAULTS={faults} ORCA_RULE3_BEHAVIOR={rule3_behavior} '
-                f'ORCA_ADVERSARY_SEED={adversary_seed} '
-                f'./node {v} run --keys {keys} --committee {committee} '
+        return (f'./node {v} run --keys {keys} --committee {committee} '
                 f'--store {store} --parameters {parameters} primary')
 
     @staticmethod

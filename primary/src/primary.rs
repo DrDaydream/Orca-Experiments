@@ -14,7 +14,7 @@ use crate::proposal_processor::{
     ProposalTracker, QueuedProposal,
 };
 use crate::proposal_store::StoredHeaderCache;
-use crate::proposer::{LeaderWaitHint, Proposer};
+use crate::proposer::Proposer;
 use crate::synchronizer::Synchronizer;
 use crate::verified_vote::{VerifiedGrbcVote, VotePruneFilter};
 use crate::vote_sender::spawn_vote_sender;
@@ -295,7 +295,6 @@ impl Primary {
         );
 
         // Core handles compact validated headers and GRBC votes.
-        let leader_wait = LeaderWaitHint::default();
         let shared_local_votes = LocalVoteCache::default();
         Core::spawn(
             name,
@@ -314,7 +313,6 @@ impl Primary {
             tx_cert_requests,
             tx_consensus,
             /* tx_proposer */ tx_parents,
-            leader_wait.clone(),
             shared_local_votes.clone(),
             rx_consensus_commands,
             tx_cleanup,
@@ -341,7 +339,7 @@ impl Primary {
 
         // When the `Core` collects enough parent certificates, the `Proposer` generates a new header with new batch
         // digests from our workers and it back to the `Core`.
-        Proposer::spawn_with_leader_wait(
+        Proposer::spawn(
             name,
             &committee,
             signature_service,
@@ -350,7 +348,6 @@ impl Primary {
             /* rx_core */ rx_parents,
             /* rx_workers */ rx_our_digests,
             /* tx_core */ tx_headers,
-            leader_wait,
         );
 
         // The `Helper` is dedicated to reply to certificates requests from other primaries.

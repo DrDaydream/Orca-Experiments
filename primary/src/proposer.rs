@@ -1,58 +1,18 @@
 // Copyright(C) Facebook, Inc. and its affiliates.
 use crate::adversary;
 use crate::messages::{Certificate, Header};
-use crate::primary::{PrimaryWorkerMessage, Round};
-use bytes::Bytes;
+use crate::primary::Round;
 use config::{Committee, WorkerId};
 use crypto::Hash as _;
 use crypto::{Digest, PublicKey, SignatureService};
 use log::debug;
 #[cfg(feature = "benchmark")]
 use log::info;
-use network::{CancelHandler, ReliableSender};
-use std::collections::HashMap;
-use std::net::SocketAddr;
-use std::sync::{Arc, RwLock};
 use tokio::sync::mpsc::{Receiver, Sender};
 use tokio::time::{sleep, Duration, Instant};
 
 /// Strong parents, weak edges, virtual edges, and the completed round.
 pub type ProposerMessage = (Vec<Digest>, Vec<Digest>, Vec<Digest>, Round);
-
-/// Bounded grace window (in ms) to wait for an already-observed round leader to
-/// enter the strong parent set before proposing the next round without it.
-const DEFAULT_LEADER_WAIT_MS: u64 = 80;
-
-/// Shared hint from `Core` to `Proposer` indicating whether a parent round's
-/// designated leader has already been observed alive on the network but is not
-/// yet included in that round's strong parent set.
-#[derive(Clone, Default)]
-pub(crate) struct LeaderWaitHint(Arc<RwLock<HashMap<Round, bool>>>);
-
-impl LeaderWaitHint {
-    pub(crate) fn update(&self, round: Round, wait: bool) {
-        self.0
-            .write()
-            .expect("LeaderWaitHint lock poisoned")
-            .insert(round, wait);
-    }
-
-    pub(crate) fn should_wait(&self, round: Round) -> bool {
-        self.0
-            .read()
-            .expect("LeaderWaitHint lock poisoned")
-            .get(&round)
-            .copied()
-            .unwrap_or(false)
-    }
-
-    pub(crate) fn clean(&self, gc_round: Round) {
-        self.0
-            .write()
-            .expect("LeaderWaitHint lock poisoned")
-            .retain(|round, _| *round >= gc_round);
-    }
-}
 
 #[cfg(test)]
 #[path = "tests/proposer_tests.rs"]
@@ -62,29 +22,14 @@ pub mod proposer_tests;
 pub struct Proposer {
     /// The public key of this primary.
     name: PublicKey,
-    /// Authorities in the same deterministic order used by consensus to
-    /// designate each round's leader.
-    leader_schedule: Vec<PublicKey>,
-    /// Number of dynamically silent authorities in each round.
-    adversary_faults: usize,
-    /// Makes the random adversary schedule reproducible.
-    adversary_seed: u64,
     /// Cached decision for the current round.
     silent: bool,
-    /// Local workers that must pause batch production with this proposer.
-    worker_addresses: Vec<SocketAddr>,
-    worker_network: ReliableSender,
-    worker_handlers: Vec<CancelHandler>,
     /// Service to sign headers.
     signature_service: SignatureService,
     /// The size of the headers' payload.
     header_size: usize,
     /// The maximum delay to wait for batches' digests.
     max_header_delay: u64,
-    /// Bounded wait for an observed parent-round leader before proposing without it.
-    leader_wait_delay: u64,
-    /// Hint updated by `Core` whenever a parent set is published or refreshed.
-    leader_wait: LeaderWaitHint,
 
     /// Receives the parents to include in the next header (along with their round number).
     rx_core: Receiver<ProposerMessage>,
@@ -106,7 +51,6 @@ pub struct Proposer {
 }
 
 impl Proposer {
-    #[allow(dead_code)]
     #[allow(clippy::too_many_arguments)]
     pub fn spawn(
         name: PublicKey,
@@ -118,51 +62,6 @@ impl Proposer {
         rx_workers: Receiver<(Digest, WorkerId)>,
         tx_core: Sender<Header>,
     ) {
-        Self::spawn_with_leader_wait(
-            name,
-            committee,
-            signature_service,
-            header_size,
-            max_header_delay,
-            rx_core,
-            rx_workers,
-            tx_core,
-            LeaderWaitHint::default(),
-        );
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    pub(crate) fn spawn_with_leader_wait(
-        name: PublicKey,
-        committee: &Committee,
-        signature_service: SignatureService,
-        header_size: usize,
-        max_header_delay: u64,
-        rx_core: Receiver<ProposerMessage>,
-        rx_workers: Receiver<(Digest, WorkerId)>,
-        tx_core: Sender<Header>,
-        leader_wait: LeaderWaitHint,
-    ) {
-        let mut leader_schedule: Vec<_> = committee.authorities.keys().cloned().collect();
-        leader_schedule.sort();
-        let adversary_faults = std::env::var("ORCA_FAULTS")
-            .ok()
-            .and_then(|value| value.parse::<usize>().ok())
-            .unwrap_or(0);
-        let adversary_seed = std::env::var("ORCA_ADVERSARY_SEED")
-            .ok()
-            .and_then(|value| value.parse::<u64>().ok())
-            .unwrap_or(0);
-        let leader_wait_delay = std::env::var("ORCA_LEADER_WAIT_MS")
-            .ok()
-            .and_then(|value| value.parse::<u64>().ok())
-            .unwrap_or(DEFAULT_LEADER_WAIT_MS);
-        let worker_addresses = committee
-            .our_workers(&name)
-            .expect("Our public key or worker id is not in the committee")
-            .iter()
-            .map(|worker| worker.primary_to_worker)
-            .collect();
         let genesis = Certificate::genesis(committee)
             .iter()
             .map(|x| x.digest())
@@ -171,18 +70,10 @@ impl Proposer {
         tokio::spawn(async move {
             Self {
                 name,
-                leader_schedule,
-                adversary_faults,
-                adversary_seed,
                 silent: false,
-                worker_addresses,
-                worker_network: ReliableSender::new(),
-                worker_handlers: Vec::new(),
                 signature_service,
                 header_size,
                 max_header_delay,
-                leader_wait_delay,
-                leader_wait,
                 rx_core,
                 rx_workers,
                 tx_core,
@@ -199,46 +90,12 @@ impl Proposer {
     }
 
     fn compute_silence(&self, round: Round) -> bool {
-        if let Some(silent) = adversary::fixed_silence(self.name, round) {
-            return silent;
-        }
-        if !adversary::selected(
-            &self.name,
-            &self.leader_schedule,
-            round,
-            self.adversary_faults,
-            self.adversary_seed,
-            None,
-        ) {
-            return false;
-        }
-
-        let leader = self.leader_schedule[round as usize % self.leader_schedule.len()];
-        if self.name == leader {
-            match std::env::var("ORCA_RULE3_BEHAVIOR").as_deref() {
-                Ok("silent") => true,
-                Ok("participate") => false,
-                _ => adversary::mixed_silence(&self.name, round, self.adversary_seed),
-            }
-        } else {
-            true
-        }
+        adversary::fixed_silence(self.name, round).unwrap_or(false)
     }
 
     async fn enter_round(&mut self, round: Round) {
         self.round = round;
         self.silent = self.compute_silence(round);
-        // Explicit adversaries control primary participation only. Keep the
-        // offered client/worker workload independent from the attack.
-        if self.adversary_faults == 0 || std::env::var_os("BENCH_ADVERSARY_CONFIG").is_some() {
-            return;
-        }
-        let message = PrimaryWorkerMessage::BatchSilent(round, self.silent);
-        let bytes = bincode::serialize(&message).expect("Failed to serialize batch state");
-        self.worker_handlers = self
-            .worker_network
-            .broadcast(self.worker_addresses.clone(), Bytes::from(bytes))
-            .await;
     }
 
     async fn apply_parents(
@@ -336,18 +193,14 @@ impl Proposer {
 
         let timer = sleep(Duration::from_millis(self.max_header_delay));
         tokio::pin!(timer);
-        let leader_timer = sleep(Duration::from_millis(0));
-        tokio::pin!(leader_timer);
         let profile_timer = sleep(Duration::from_millis(0));
         tokio::pin!(profile_timer);
-        let mut waiting_for_leader = false;
-        let mut leader_wait_armed_round: Round = 0;
         let mut waiting_for_profile = false;
         let mut profile_delay_armed_round: Round = 0;
 
         loop {
             // Check if we can propose a new header. We propose when we have a quorum of
-            // parent certificates (and are not inside the bounded leader grace window) and:
+            // parent certificates and:
             // 1. We collected `header_size` bytes of batch digests;
             // 2. A completed DAG round (`round > 1`) already has local batch digests ready
             //    (decoupled from `max_header_delay` so batches do not idle behind the timer);
@@ -357,25 +210,7 @@ impl Proposer {
             let has_digests = !self.digests.is_empty();
             let timer_expired = timer.is_elapsed();
 
-            if enough_parents && !self.silent && self.round > 1 && self.leader_wait_delay > 0 {
-                let parent_round = self.round - 1;
-                if !self.leader_wait.should_wait(parent_round) {
-                    waiting_for_leader = false;
-                } else if leader_wait_armed_round != self.round {
-                    leader_wait_armed_round = self.round;
-                    waiting_for_leader = true;
-                    leader_timer
-                        .as_mut()
-                        .reset(Instant::now() + Duration::from_millis(self.leader_wait_delay));
-                } else if waiting_for_leader && leader_timer.is_elapsed() {
-                    waiting_for_leader = false;
-                }
-            } else {
-                waiting_for_leader = false;
-            }
-
             let ready_to_propose = enough_parents
-                && !waiting_for_leader
                 && (timer_expired
                     || enough_digests
                     || (!self.silent && self.round > 1 && has_digests));
@@ -420,7 +255,6 @@ impl Proposer {
                     self.make_header().await;
                 }
 
-                waiting_for_leader = false;
                 waiting_for_profile = false;
                 // Reschedule the timer and re-evaluate loop state before polling select!.
                 let deadline = Instant::now() + Duration::from_millis(self.max_header_delay);
@@ -441,9 +275,6 @@ impl Proposer {
                     self.payload_size += digest.size();
                     self.digests.push((digest, worker_id));
                     self.drain_worker_digests(false);
-                }
-                () = &mut leader_timer, if waiting_for_leader => {
-                    waiting_for_leader = false;
                 }
                 () = &mut profile_timer, if waiting_for_profile => {
                     waiting_for_profile = false;

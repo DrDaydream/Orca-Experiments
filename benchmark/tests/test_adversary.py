@@ -135,10 +135,7 @@ class AdversaryParameterTests(unittest.TestCase):
         self.assertEqual(shlex.split(command)[0], 'env')
         env = environment(command)
         self.assertEqual(json.loads(env['BENCH_ADVERSARY_CONFIG']), config)
-        if PROTOCOL == 'orca':
-            self.assertEqual(env['ORCA_FAULTS'], '0')
-        else:
-            self.assertNotIn('ORCA_FAULTS', env)
+        self.assertNotIn('ORCA_FAULTS', env)
 
     def test_legacy_primary_has_no_new_environment(self):
         kwargs = dict(faults=1) if PROTOCOL == 'orca' else {}
@@ -146,9 +143,8 @@ class AdversaryParameterTests(unittest.TestCase):
                                      'ORCA_ADVERSARY_SEED': '7'}):
             command = CommandMaker.run_primary('key', 'committee', 'store', 'params', **kwargs)
         self.assertNotIn('BENCH_ADVERSARY_CONFIG', environment(command))
-        if PROTOCOL == 'orca':
-            self.assertEqual(environment(command)['ORCA_FAULTS'], '1')
-            self.assertEqual(environment(command)['ORCA_ADVERSARY_SEED'], '7')
+        self.assertNotIn('ORCA_FAULTS', environment(command))
+        self.assertNotIn('ORCA_ADVERSARY_SEED', environment(command))
 
     def test_snapshot_keeps_run_input_and_actual_identity_mapping(self):
         params = parameters(adversary='targeted', byzantine_ids='1', seed=42)

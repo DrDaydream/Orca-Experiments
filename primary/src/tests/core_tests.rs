@@ -94,7 +94,6 @@ impl Harness {
                 last_parent_advance: Instant::now(),
                 last_sync_tip_at: None,
                 observed_round_authors: HashSet::new(),
-                leader_wait: LeaderWaitHint::default(),
                 grade_one_certificates: HashMap::new(),
                 completed: HashSet::new(),
                 pending_headers: HashMap::new(),
