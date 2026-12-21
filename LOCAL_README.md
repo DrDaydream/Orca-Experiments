@@ -36,8 +36,7 @@ chmod +x clone_protocols.sh kick_the_tires.sh
 This script automatically:
 1. Runs core unit tests across all 5 protocol repositories (`Orca-B`, `Orca-A`, `Bullshark`, `Mysticeti`, `Mahi-Mahi`);
 2. Executes 4-node local `fab local` smoke benchmarks (`duration=30s`, `rate=10,000 tx/s`) for `Orca-B`, `Orca-A`, and `Bullshark` under both `A0` (fault-free) and `A3` (targeted delay);
-3. Runs `scripts/analyze_paper_metrics.py` on the generated local logs and prints verified **E2** (`E2_OVERHEAD` RSS/evidence/finalization-check/ABA/GC), **E3** (Rule 1/2/3 ratios & latencies), and **E4** (`first_to_last_gap` P50/P99) metrics;
-4. Runs `scripts/gen_paper_tables.py` and `scripts/reproduce_figures.py` on the archived `results/` to verify offline table, macro, and figure reproduction.
+3. Runs `scripts/analyze_paper_metrics.py` on the generated local logs and prints verified **E2** (`E2_OVERHEAD` RSS/evidence/finalization-check/ABA/GC), **E3** (Rule 1/2/3 ratios & latencies), and **E4** (`first_to_last_gap` P50/P99) metrics.
 
 ---
 

@@ -1,7 +1,6 @@
 # Populated locally via ./clone_protocols.sh from the 5 protocol branches
 protocols/
-results/tables_repro/
-results/figures_repro/
+results/
 __pycache__/
 *.pyc
 .DS_Store
