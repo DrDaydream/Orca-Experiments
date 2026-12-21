@@ -11,7 +11,7 @@ use crate::primary::{PrimaryMessage, Round};
 use crate::proposal_processor::{
     prepare_remote_header, try_broadcast, ProposalTracker, StoredProposalHeader,
 };
-use crate::proposer::{LeaderWaitHint, ProposerMessage};
+use crate::proposer::ProposerMessage;
 use crate::synchronizer::Synchronizer;
 use crate::verified_vote::{VerifiedGrbcVote, VotePruneFilter};
 use crate::vote_sender::VoteDispatch;
@@ -174,8 +174,6 @@ pub struct Core {
     last_sync_tip_at: Option<Instant>,
     /// Authors observed alive via authenticated headers, votes, or grade-1 records.
     observed_round_authors: HashSet<(Round, PublicKey)>,
-    /// Shared hint telling `Proposer` when an observed leader is still missing from `parents`.
-    leader_wait: LeaderWaitHint,
     /// Local records delivered after the ECHO quorum or READY relay threshold.
     grade_one_certificates: HashMap<Digest, DeliveredGradeOne>,
     /// Header IDs whose broadcast no longer needs local processing.
@@ -207,7 +205,6 @@ impl Core {
         tx_cert_requests: Sender<crate::helper::RepairRequest>,
         tx_consensus: ConsensusSender,
         tx_proposer: Sender<ProposerMessage>,
-        leader_wait: LeaderWaitHint,
         shared_local_votes: crate::helper::LocalVoteCache,
         rx_consensus: Receiver<ConsensusCommand>,
         tx_cleanup: tokio::sync::watch::Sender<Round>,
@@ -269,7 +266,6 @@ impl Core {
                 last_parent_advance: Instant::now(),
                 last_sync_tip_at: None,
                 observed_round_authors: HashSet::new(),
-                leader_wait,
                 grade_one_certificates: HashMap::new(),
                 completed: HashSet::new(),
                 causal_edges: HashMap::new(),
@@ -1386,10 +1382,6 @@ impl Core {
                 .await
                 .expect("Failed to notify consensus of round advancement");
         }
-        // With 1-round piggybacked coin leader election, round `round`'s leader is
-        // revealed only after 2f+1 round-(round+1) headers arrive, so never hold
-        // proposals waiting for a pre-known leader.
-        self.leader_wait.update(round, false);
         self.tx_proposer
             .send((parents, weak_edges, virtual_edges, round))
             .await
@@ -1961,7 +1953,6 @@ impl Core {
             .retain(|round, _| *round >= oldest_jump_round);
         self.observed_round_authors
             .retain(|(round, _)| *round >= gc_round);
-        self.leader_wait.clean(gc_round);
 
         if let Some(prune) = &self.vote_prune {
             prune.clean(gc_round);

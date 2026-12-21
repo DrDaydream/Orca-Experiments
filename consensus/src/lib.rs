@@ -224,9 +224,6 @@ struct State {
     revealed_coin_leaders: HashMap<Round, PublicKey>,
     /// Whether leaders require 2f+1 piggybacked 1-round coin shares (always true in production).
     use_coin_leader: bool,
-    /// Cached per-round result of the dynamic adversary selection.
-    adversarial_leaders: HashMap<Round, bool>,
-    deferred_rule_one: HashMap<Round, bool>,
     /// Leader rounds already committed, preventing duplicate commits.
     committed_leaders: HashSet<Round>,
     /// Leader rounds explicitly skipped by commit rule 3.
@@ -336,8 +333,6 @@ impl State {
             coin_shares: HashMap::new(),
             revealed_coin_leaders: HashMap::new(),
             use_coin_leader: cfg!(not(test)),
-            adversarial_leaders: HashMap::new(),
-            deferred_rule_one: HashMap::new(),
             committed_leaders: [0].iter().cloned().collect(),
             skipped_leaders: HashSet::new(),
             pending_leaders: BTreeMap::new(),
@@ -912,9 +907,6 @@ impl State {
         self.direct_commit_ready
             .retain(|round| *round >= gc_round || active_aba.contains(round));
         self.leaders.retain(|round, _| *round >= gc_round);
-        self.adversarial_leaders
-            .retain(|round, _| *round >= gc_round);
-        self.deferred_rule_one.retain(|round, _| *round >= gc_round);
         self.committed_leaders
             .retain(|round| *round >= gc_round || active_aba.contains(round));
         self.skipped_leaders
@@ -954,51 +946,6 @@ enum OutputSender {
 }
 
 impl Consensus {
-    fn adversarial_leader(&self, round: Round, state: &mut State) -> bool {
-        if let Some(selected) = state.adversarial_leaders.get(&round) {
-            return *selected;
-        }
-
-        let faults = std::env::var("ORCA_FAULTS")
-            .ok()
-            .and_then(|value| value.parse::<usize>().ok())
-            .unwrap_or(0);
-        let seed = std::env::var("ORCA_ADVERSARY_SEED")
-            .ok()
-            .and_then(|value| value.parse::<u64>().ok())
-            .unwrap_or(0);
-        let authorities: Vec<_> = self.committee.authorities.keys().cloned().collect();
-        let leader = match self.revealed_leader_authority(round, state) {
-            Some(leader) => leader,
-            None => return false,
-        };
-        let selected =
-            primary::adversary::selected(&leader, &authorities, round, faults, seed, None);
-        state.adversarial_leaders.insert(round, selected);
-        selected
-    }
-
-    fn defer_rule_one_to_rule_two(&self, round: Round, state: &mut State) -> bool {
-        if let Some(deferred) = state.deferred_rule_one.get(&round) {
-            return *deferred;
-        }
-        let faults = std::env::var("ORCA_FAULTS")
-            .ok()
-            .and_then(|value| value.parse::<usize>().ok())
-            .unwrap_or(0);
-        let seed = std::env::var("ORCA_ADVERSARY_SEED")
-            .ok()
-            .and_then(|value| value.parse::<u64>().ok())
-            .unwrap_or(0);
-        let leader = match self.revealed_leader_authority(round, state) {
-            Some(leader) => leader,
-            None => return false,
-        };
-        let deferred = faults > 0 && primary::adversary::defer_to_rule_two(&leader, round, seed);
-        state.deferred_rule_one.insert(round, deferred);
-        deferred
-    }
-
     fn mark_rule_skipped(&self, round: Round, rule: u8, state: &mut State) {
         if state.leader_commit_rules.contains_key(&round)
             || state.committed_leaders.contains(&round)
@@ -2204,11 +2151,6 @@ impl Consensus {
             return;
         }
         let leader_round = r - 1;
-        if self.adversarial_leader(leader_round, state)
-            || self.defer_rule_one_to_rule_two(leader_round, state)
-        {
-            return;
-        }
         if state.committed_leaders.contains(&leader_round)
             || state.leader_commit_rules.contains_key(&leader_round)
             || state.pending_leaders.contains_key(&leader_round)
@@ -2271,9 +2213,6 @@ impl Consensus {
             return;
         }
         let leader_round = q - 2;
-        if self.adversarial_leader(leader_round, state) {
-            return;
-        }
         if state.committed_leaders.contains(&leader_round)
             || state.leader_commit_rules.contains_key(&leader_round)
             || state.pending_leaders.contains_key(&leader_round)

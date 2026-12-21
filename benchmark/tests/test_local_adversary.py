@@ -102,8 +102,7 @@ class LocalAdversaryTests(unittest.TestCase):
                                if '=' in token and token.split('=', 1)[0].isidentifier())
                     self.assertEqual(json.loads(env['BENCH_ADVERSARY_CONFIG']),
                                      dict(mode='none', bullshark_alternating=False) if mode == 'silent' else config)
-                    if PROTOCOL == 'orca':
-                        self.assertEqual(env['ORCA_FAULTS'], '0')
+                    self.assertNotIn('ORCA_FAULTS', env)
                 clients = [c for c in commands if './benchmark_client ' in c]
                 self.assertEqual(len(clients), 3 if mode == 'silent' else 4)
                 self.assertTrue(all('--silence-schedule' not in c for c in clients))

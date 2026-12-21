@@ -41,19 +41,10 @@ class CommandMaker:
         # Explicitly forward the opt-in filter to remote primary processes too.
         trace = 'RUST_LOG=info,orca_latency=debug ' if environ.get('ORCA_LATENCY_TRACE') == '1' else ''
         if adversary_config is not None:
-            return (f'{adversary_environment(adversary_config)}{trace}ORCA_FAULTS=0 '
+            return (f'{adversary_environment(adversary_config)}{trace}'
                     f'./node {v} run --keys {keys} --committee {committee} '
                     f'--store {store} --parameters {parameters} primary')
-        rule3_behavior = environ.get('ORCA_RULE3_BEHAVIOR', 'mixed').lower()
-        if rule3_behavior not in {'mixed', 'silent', 'participate'}:
-            raise ValueError('ORCA_RULE3_BEHAVIOR must be mixed, silent, or participate')
-        adversary_seed = environ.get('ORCA_ADVERSARY_SEED', '0')
-        if (not adversary_seed.isascii() or not adversary_seed.isdigit()
-                or int(adversary_seed) > 2**64 - 1):
-            raise ValueError('ORCA_ADVERSARY_SEED must be an unsigned 64-bit integer')
-        return (f'{trace}ORCA_FAULTS={faults} ORCA_RULE3_BEHAVIOR={rule3_behavior} '
-                f'ORCA_ADVERSARY_SEED={adversary_seed} '
-                f'./node {v} run --keys {keys} --committee {committee} '
+        return (f'{trace}./node {v} run --keys {keys} --committee {committee} '
                 f'--store {store} --parameters {parameters} primary')
 
     @staticmethod
