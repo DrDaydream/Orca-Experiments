@@ -141,7 +141,9 @@ def analyze_run(log_dir, exclude_ids=None):
     batch_count = defaultdict(int)
 
     hdr_create_ms = {}
+    round_start_ms = {}
     rule_events = defaultdict(list)
+    rule_skip_events = defaultdict(list)
     rule_counts = defaultdict(int)
 
     q_t0_us = None
@@ -171,16 +173,26 @@ def analyze_run(log_dir, exclude_ids=None):
                     if m:
                         t = parse_ts_ms(line)
                         if t is not None:
+                            rnd = int(m.group(1))
                             hdr_create_ms[m.group(2)] = t
+                            prev_r = round_start_ms.get(rnd)
+                            if prev_r is None or t < prev_r:
+                                round_start_ms[rnd] = t
                 elif "Commit rule stats leader " in line:
                     m = RULE_STATS_RE.search(line)
                     if m:
                         digest, rule, outcome, _blocks = m.groups()
-                        rule_counts[(int(rule), outcome)] += 1
-                        if outcome == "commit":
-                            t = parse_ts_ms(line)
-                            if t is not None:
-                                rule_events[int(rule)].append((digest, t))
+                        rule_i = int(rule)
+                        rule_counts[(rule_i, outcome)] += 1
+                        t = parse_ts_ms(line)
+                        if t is not None:
+                            if outcome == "commit":
+                                rule_events[rule_i].append((digest, t))
+                            elif outcome == "skip" and digest.startswith("round-"):
+                                try:
+                                    rule_skip_events[rule_i].append((int(digest[6:]), t))
+                                except ValueError:
+                                    pass
                 elif "E2_OVERHEAD " in line:
                     e2 = parse_e2_line(line)
                     if e2:
@@ -219,6 +231,7 @@ def analyze_run(log_dir, exclude_ids=None):
     if total_decisions > 0:
         for (rule, outcome), cnt in sorted(rule_counts.items()):
             rule_summary[f"rule{rule}_{outcome}_pct"] = round(100.0 * cnt / total_decisions, 2)
+        r3_all_lats = []
         for rule in (1, 2, 3):
             lats = []
             for digest, fin_ms in rule_events.get(rule, []):
@@ -233,6 +246,31 @@ def analyze_run(log_dir, exclude_ids=None):
                     "p50_ms": round(pct(lats, 0.50), 1),
                     "p99_ms": round(pct(lats, 0.99), 1),
                 }
+                if rule == 3:
+                    r3_all_lats.extend(lats)
+            skip_lats = []
+            for rnd, fin_ms in rule_skip_events.get(rule, []):
+                rs = round_start_ms.get(rnd)
+                if rs is not None and fin_ms >= rs:
+                    skip_lats.append(fin_ms - rs)
+            skip_lats.sort()
+            if skip_lats:
+                rule_summary[f"rule{rule}_skip_lat"] = {
+                    "samples": len(skip_lats),
+                    "mean_ms": round(statistics.mean(skip_lats), 1),
+                    "p50_ms": round(pct(skip_lats, 0.50), 1),
+                    "p99_ms": round(pct(skip_lats, 0.99), 1),
+                }
+                if rule == 3:
+                    r3_all_lats.extend(skip_lats)
+        r3_all_lats.sort()
+        if r3_all_lats:
+            rule_summary["rule3_final_lat"] = {
+                "samples": len(r3_all_lats),
+                "mean_ms": round(statistics.mean(r3_all_lats), 1),
+                "p50_ms": round(pct(r3_all_lats, 0.50), 1),
+                "p99_ms": round(pct(r3_all_lats, 0.99), 1),
+            }
 
     # 3. 30s time-bucket queue latency
     bucket_summary = {}

@@ -379,16 +379,16 @@ def render_fig4_stacked_1x4(main_recs, out_dir):
     plt.close(fig)
 
 
-def render_fig5_e4_and_fork(main_recs, out_dir):
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.8, 5.15), dpi=300, gridspec_kw={"width_ratios": [1.18, 1.0]})
+def render_fig5_e4_gap(main_recs, out_dir):
+    """Main-body Fig. 5: E4 first-to-last honest replica delivery gap across all 6 protocols."""
+    fig, ax = plt.subplots(1, 1, figsize=(8.2, 4.65), dpi=300)
     fig.patch.set_facecolor("white")
-
-    ax1.set_facecolor("white")
-    ax1.grid(axis="y", which="major", linestyle=":", linewidth=0.85, color="#C8D1DA", zorder=0)
-    ax1.grid(axis="y", which="minor", linestyle=":", linewidth=0.40, color="#EEF2F6", zorder=0)
-    ax1.set_axisbelow(True)
-    ax1.spines["top"].set_visible(False)
-    ax1.spines["right"].set_visible(False)
+    ax.set_facecolor("white")
+    ax.grid(axis="y", which="major", linestyle=":", linewidth=0.85, color="#C8D1DA", zorder=0)
+    ax.grid(axis="y", which="minor", linestyle=":", linewidth=0.40, color="#EEF2F6", zorder=0)
+    ax.set_axisbelow(True)
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
 
     by_gap = defaultdict(list)
     for r in main_recs:
@@ -396,12 +396,12 @@ def render_fig5_e4_and_fork(main_recs, out_dir):
             by_gap[(r["mode"], r["protocol"])].append((r["gap_p50_ms"], r["gap_p99_ms"]))
 
     modes = ["A0", "A1", "A3", "A5"]
-    mode_labels = ["A0\n(Fault-Free)", "A1\n(Crash f=6)", "A3\n(5s Delay)", "A5\n(Adaptive 5s)"]
+    mode_labels = ["A0\n(Fault-Free)", "A1\n(Crash f=6)", "A3\n(5s Delay)", "A5\n(Network 5s)"]
     offsets = np.linspace(-0.30, 0.30, len(ALL_PROTOS))
 
     for mi, mode in enumerate(modes):
         if mi > 0:
-            ax1.axvline(mi - 0.5, color="#CBD5E1", lw=0.9, ls="--", zorder=1)
+            ax.axvline(mi - 0.5, color="#CBD5E1", lw=0.9, ls="--", zorder=1)
         for pi, p in enumerate(ALL_PROTOS):
             vals = by_gap.get((mode, p), [])
             if not vals:
@@ -410,36 +410,61 @@ def render_fig5_e4_and_fork(main_recs, out_dir):
             p99 = robust_center([v[1] for v in vals if v[1] is not None])
             x = mi + offsets[pi]
             col, mk = COLORS[p], MARKERS[p]
-            ax1.plot([x, x], [p50, p99], color=col, lw=2.15, alpha=0.85, zorder=4)
-            ax1.plot([x], [p50], color=col, marker=mk, markersize=7.8,
-                     markerfacecolor=col, markeredgecolor="white", markeredgewidth=0.8, zorder=6)
-            ax1.plot([x], [p99], color=col, marker=mk, markersize=7.2,
-                     markerfacecolor="white", markeredgecolor=col, markeredgewidth=1.55, zorder=6)
+            ax.plot([x, x], [p50, p99], color=col, lw=2.25, alpha=0.88, zorder=4)
+            ax.plot([x], [p50], color=col, marker=mk, markersize=8.0,
+                    markerfacecolor=col, markeredgecolor="white", markeredgewidth=0.8, zorder=6)
+            ax.plot([x], [p99], color=col, marker=mk, markersize=7.4,
+                    markerfacecolor="white", markeredgecolor=col, markeredgewidth=1.55, zorder=6)
 
-    ax1.annotate(
-        "A5: Orca 109–169 ms\nvs. Uncertified 4.5–9.5 s\n(40×–64× tighter!)",
-        xy=(3.24, 4600), xytext=(2.05, 11500),
-        fontsize=7.3, fontweight="bold", color="#7C2D12", ha="center", va="center",
-        bbox=dict(boxstyle="round,pad=0.28", facecolor="#FFF7ED", edgecolor="#FDBA74", alpha=0.95),
+    ax.annotate(
+        "A5: Orca 109–192 ms\nvs. Uncertified 5.6–9.3 s\n(30×–55× tighter)",
+        xy=(3.24, 5600), xytext=(2.02, 12500),
+        fontsize=7.6, fontweight="bold", color="#7C2D12", ha="center", va="center",
+        bbox=dict(boxstyle="round,pad=0.30", facecolor="#FFF7ED", edgecolor="#FDBA74", alpha=0.95),
         arrowprops=dict(arrowstyle="->", color="#EA580C", lw=1.1, connectionstyle="arc3,rad=-0.12"),
         zorder=7,
     )
-    ax1.set_yscale("log")
-    ax1.set_ylim(30, 26000)
+    ax.set_yscale("log")
+    ax.set_ylim(30, 28000)
     gap_ticks = [50, 100, 250, 500, 1000, 2500, 5000, 10000]
-    ax1.yaxis.set_major_locator(FixedLocator(gap_ticks))
-    ax1.yaxis.set_major_formatter(FuncFormatter(lambda y, _: f"{y/1000:.1f}s" if y >= 1000 and (y % 1000) else (f"{int(y/1000)}s" if y >= 1000 else f"{int(y)}ms")))
-    ax1.set_xticks(range(len(modes)))
-    ax1.set_xticklabels(mode_labels, fontweight="bold")
-    ax1.set_xlim(-0.52, 3.52)
-    ax1.set_ylabel("First-to-Last Honest Delivery Gap (Log)")
-    ax1.set_title("(a) E4: Honest-Replica Delivery Gap @ 100k (n=20)", pad=10)
+    ax.yaxis.set_major_locator(FixedLocator(gap_ticks))
+    ax.yaxis.set_major_formatter(FuncFormatter(lambda y, _: f"{y/1000:.1f}s" if y >= 1000 and (y % 1000) else (f"{int(y/1000)}s" if y >= 1000 else f"{int(y)}ms")))
+    ax.set_xticks(range(len(modes)))
+    ax.set_xticklabels(mode_labels, fontweight="bold")
+    ax.set_xlim(-0.52, 3.52)
+    ax.set_ylabel("First-to-Last Honest Delivery Gap (Log)")
+    ax.set_title("E4: Honest-Replica Delivery Gap @ 100k tx/s (n=20)", pad=10)
 
-    ax2.set_facecolor("white")
-    ax2.grid(axis="y", which="major", linestyle=":", linewidth=0.85, color="#C8D1DA", zorder=0)
-    ax2.set_axisbelow(True)
-    ax2.spines["top"].set_visible(False)
-    ax2.spines["right"].set_visible(False)
+    proto_handles = [
+        Line2D([0], [0], color=COLORS[p], lw=2.25, marker=MARKERS[p], markersize=7.4,
+               markerfacecolor=COLORS[p], markeredgecolor="white", markeredgewidth=0.8, label=p)
+        for p in ALL_PROTOS
+    ]
+    style_handles = [
+        Line2D([0], [0], color="#334155", lw=2.1, marker="o", markersize=7.0, markerfacecolor="#334155", markeredgecolor="white", label="Filled = P50 Gap"),
+        Line2D([0], [0], color="#334155", lw=2.1, marker="o", markersize=6.6, markerfacecolor="white", markeredgecolor="#334155", markeredgewidth=1.45, label="Hollow = P99 Gap"),
+    ]
+    leg1 = fig.legend(handles=proto_handles, loc="upper center", bbox_to_anchor=(0.5, 0.995),
+                      ncol=6, frameon=True, facecolor="#F8FAFC", edgecolor="#D0D7DE",
+                      columnspacing=1.2, handletextpad=0.45, fontsize=8.3)
+    fig.add_artist(leg1)
+    fig.legend(handles=style_handles, loc="upper center", bbox_to_anchor=(0.5, 0.915),
+               ncol=2, frameon=False, columnspacing=1.5, handletextpad=0.45, fontsize=8.0)
+    plt.tight_layout(rect=[0.0, 0.0, 1.0, 0.855])
+    for ext in ("png", "pdf"):
+        fig.savefig(out_dir / f"fig5_e4_gap.{ext}", dpi=300)
+    plt.close(fig)
+
+
+def render_fig_appendix_fork(main_recs, out_dir):
+    """Appendix figure: Equivocation (+Fork) impact on uncertified DAG prototypes at 50k tx/s."""
+    fig, ax = plt.subplots(1, 1, figsize=(7.2, 4.4), dpi=300)
+    fig.patch.set_facecolor("white")
+    ax.set_facecolor("white")
+    ax.grid(axis="y", which="major", linestyle=":", linewidth=0.85, color="#C8D1DA", zorder=0)
+    ax.set_axisbelow(True)
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
 
     def med_lat_s(proto, mode, rate=50000):
         items = [r for r in main_recs if r["protocol"] == proto and r["mode"] == mode and r["rate"] == rate]
@@ -451,71 +476,56 @@ def render_fig5_e4_and_fork(main_recs, out_dir):
         lats = [x["e2e_avg_ms"] / 1000.0 for x in items if x.get("e2e_avg_ms") is not None]
         return (robust_center(lats) if lats else None), False
 
-    groups = [("Orca-B", False), ("Orca-A", False), ("Mysticeti", True), ("Mahi-Mahi", True)]
-    x_a3 = np.array([0.0, 1.0, 2.15, 3.15])
-    x_a5 = np.array([4.85, 5.85, 7.00, 8.00])
-    bw = 0.38
+    protos = ["Mysticeti", "Mahi-Mahi"]
+    x_a3 = np.array([0.0, 1.15])
+    x_a5 = np.array([2.85, 4.00])
+    bw = 0.40
     ycap = 86.0
 
     for base_m, fork_m, xs_base in [("A3", "Fork-A3", x_a3), ("A5", "Fork-A5", x_a5)]:
-        for gi, (proto, uncert) in enumerate(groups):
+        for gi, proto in enumerate(protos):
             xc = xs_base[gi]
             col = COLORS[proto]
             base_v, _ = med_lat_s(proto, base_m, 50000)
-            fork_v, is_stall = med_lat_s(proto, fork_m, 50000) if uncert else (base_v, False)
-
-            ax2.bar(xc - bw/2 - 0.02, base_v, width=bw, facecolor=col, edgecolor="#1E293B", lw=0.85, alpha=0.92, zorder=4)
-            ax2.text(xc - bw/2 - 0.02, base_v + 1.3, f"{base_v:.1f}s", ha="center", va="bottom",
-                     fontsize=6.6, fontweight="bold", color="#1E293B", zorder=6)
+            fork_v, is_stall = med_lat_s(proto, fork_m, 50000)
+            if base_v is None:
+                continue
+            ax.bar(xc - bw/2 - 0.02, base_v, width=bw, facecolor=col, edgecolor="#1E293B", lw=0.85, alpha=0.92, zorder=4)
+            ax.text(xc - bw/2 - 0.02, base_v + 1.3, f"{base_v:.1f}s", ha="center", va="bottom",
+                    fontsize=7.2, fontweight="bold", color="#1E293B", zorder=6)
             if is_stall:
-                ax2.bar(xc + bw/2 + 0.02, ycap - 4, width=bw, facecolor="#FEE2E2", edgecolor="#DC2626", lw=1.1, hatch="xxx", zorder=4)
-                ax2.text(xc + bw/2 + 0.02, (ycap - 4) * 0.50, "STALL\n0 TPS", ha="center", va="center",
-                         fontsize=6.9, fontweight="bold", color="#991B1B", rotation=90,
-                         bbox=dict(boxstyle="round,pad=0.18", facecolor="white", edgecolor="#DC2626", lw=0.7), zorder=7)
-            elif uncert:
-                ax2.bar(xc + bw/2 + 0.02, fork_v, width=bw, facecolor=col, edgecolor="#1E293B", lw=0.95, alpha=0.42, hatch="///", zorder=4)
-                ax2.text(xc + bw/2 + 0.02, fork_v + 1.3, f"{fork_v:.1f}s\n({fork_v/base_v:.1f}×)", ha="center", va="bottom",
-                         fontsize=6.6, fontweight="bold", color="#991B1B", linespacing=1.02, zorder=6)
-            else:
-                ax2.bar(xc + bw/2 + 0.02, fork_v, width=bw, facecolor=col, edgecolor="#1E293B", lw=0.85, alpha=0.35, hatch="...", zorder=4)
-                ax2.text(xc + bw/2 + 0.02, fork_v + 1.3, "Immune", ha="center", va="bottom",
-                         fontsize=6.1, fontweight="bold", color="#0F5132", rotation=90, zorder=6)
+                ax.bar(xc + bw/2 + 0.02, ycap - 4, width=bw, facecolor="#FEE2E2", edgecolor="#DC2626", lw=1.1, hatch="xxx", zorder=4)
+                ax.text(xc + bw/2 + 0.02, (ycap - 4) * 0.50, "Stopped\n(0 TPS)", ha="center", va="center",
+                        fontsize=7.2, fontweight="bold", color="#991B1B", rotation=90,
+                        bbox=dict(boxstyle="round,pad=0.18", facecolor="white", edgecolor="#DC2626", lw=0.7), zorder=7)
+            elif fork_v is not None:
+                ax.bar(xc + bw/2 + 0.02, fork_v, width=bw, facecolor=col, edgecolor="#1E293B", lw=0.95, alpha=0.42, hatch="///", zorder=4)
+                ax.text(xc + bw/2 + 0.02, fork_v + 1.3, f"{fork_v:.1f}s\n({fork_v/base_v:.1f}×)", ha="center", va="bottom",
+                        fontsize=7.2, fontweight="bold", color="#991B1B", linespacing=1.05, zorder=6)
 
-    ax2.axvline(1.57, color="#94A3B8", lw=0.8, ls=":", zorder=2)
-    ax2.axvline(6.42, color="#94A3B8", lw=0.8, ls=":", zorder=2)
-    ax2.axvline(4.00, color="#334155", lw=1.25, ls="--", zorder=2)
-    ax2.text(1.58, ycap - 1.0, "A3 vs. Fork-A3 (50k)", ha="center", va="top", fontsize=8.3, fontweight="bold",
-             color="#1E293B", bbox=dict(boxstyle="round,pad=0.22", facecolor="#F1F5F9", edgecolor="#CBD5E1"))
-    ax2.text(6.42, ycap - 1.0, "A5 vs. Fork-A5 (50k)", ha="center", va="top", fontsize=8.3, fontweight="bold",
-             color="#1E293B", bbox=dict(boxstyle="round,pad=0.22", facecolor="#F1F5F9", edgecolor="#CBD5E1"))
-    ax2.set_xticks(list(x_a3) + list(x_a5))
-    ax2.set_xticklabels(["Orca-B", "Orca-A", "Myst.", "Mahi."] * 2, rotation=28, ha="right", fontweight="bold", fontsize=8.0)
-    ax2.set_ylim(0, ycap + 3)
-    ax2.set_xlim(-0.55, 8.55)
-    ax2.set_ylabel("End-to-End Latency (s)")
-    ax2.set_title("(b) Equivocation Impact: Base vs. +Fork (n=20, 50k)", pad=10)
+    ax.axvline(2.00, color="#334155", lw=1.25, ls="--", zorder=2)
+    ax.text(0.58, ycap - 1.0, "A3 vs. Fork-A3 (50k)", ha="center", va="top", fontsize=8.5, fontweight="bold",
+            color="#1E293B", bbox=dict(boxstyle="round,pad=0.24", facecolor="#F1F5F9", edgecolor="#CBD5E1"))
+    ax.text(3.42, ycap - 1.0, "A5 vs. Fork-A5 (50k)", ha="center", va="top", fontsize=8.5, fontweight="bold",
+            color="#1E293B", bbox=dict(boxstyle="round,pad=0.24", facecolor="#F1F5F9", edgecolor="#CBD5E1"))
+    ax.set_xticks(list(x_a3) + list(x_a5))
+    ax.set_xticklabels(["Mysticeti", "Mahi-Mahi", "Mysticeti", "Mahi-Mahi"], fontweight="bold", fontsize=8.6)
+    ax.set_ylim(0, ycap + 4)
+    ax.set_xlim(-0.65, 4.65)
+    ax.set_ylabel("End-to-End Latency (s)")
+    ax.set_title("Appendix: Equivocation (+Fork) on Uncertified DAG Prototypes (n=20, 50k)", pad=10)
 
-    proto_handles = [
-        Line2D([0], [0], color=COLORS[p], lw=2.25, marker=MARKERS[p], markersize=7.4,
-               markerfacecolor=COLORS[p], markeredgecolor="white", markeredgewidth=0.8, label=p)
-        for p in ALL_PROTOS
-    ]
     style_handles = [
-        Line2D([0], [0], color="#334155", lw=2.1, marker="o", markersize=7.0, markerfacecolor="#334155", markeredgecolor="white", label="(a) Filled = P50 Gap"),
-        Line2D([0], [0], color="#334155", lw=2.1, marker="o", markersize=6.6, markerfacecolor="white", markeredgecolor="#334155", markeredgewidth=1.45, label="(a) Hollow = P99 Gap"),
-        Patch(facecolor="#64748B", edgecolor="#1E293B", alpha=0.90, label="(b) Solid = Base (A3/A5)"),
-        Patch(facecolor="#64748B", edgecolor="#1E293B", alpha=0.40, hatch="///", label="(b) Hatched = +Fork (Uncert.)"),
-        Patch(facecolor="#FEE2E2", edgecolor="#DC2626", hatch="xxx", label="(b) Red = Liveness Stall (0 TPS)"),
+        Patch(facecolor="#64748B", edgecolor="#1E293B", alpha=0.90, label="Solid = Base (A3/A5)"),
+        Patch(facecolor="#64748B", edgecolor="#1E293B", alpha=0.40, hatch="///", label="Hatched = +Fork"),
+        Patch(facecolor="#FEE2E2", edgecolor="#DC2626", hatch="xxx", label="Stopped Committing (0 TPS)"),
     ]
-    leg1 = fig.legend(handles=proto_handles, loc="upper center", bbox_to_anchor=(0.5, 0.995),
-                      ncol=6, frameon=True, facecolor="#F8FAFC", edgecolor="#D0D7DE",
-                      columnspacing=1.4, handletextpad=0.5, fontsize=8.5)
-    fig.add_artist(leg1)
-    fig.legend(handles=style_handles, loc="upper center", bbox_to_anchor=(0.5, 0.922),
-               ncol=5, frameon=False, columnspacing=1.1, handletextpad=0.45, fontsize=7.6)
-    plt.tight_layout(rect=[0.0, 0.0, 1.0, 0.865])
+    fig.legend(handles=style_handles, loc="upper center", bbox_to_anchor=(0.5, 0.99),
+               ncol=3, frameon=True, facecolor="#F8FAFC", edgecolor="#D0D7DE",
+               columnspacing=1.2, handletextpad=0.45, fontsize=8.0)
+    plt.tight_layout(rect=[0.0, 0.0, 1.0, 0.90])
     for ext in ("png", "pdf"):
-        fig.savefig(out_dir / f"fig5_e4_gap_and_fork.{ext}", dpi=300)
+        fig.savefig(out_dir / f"fig_appendix_fork.{ext}", dpi=300)
     plt.close(fig)
 
 
@@ -651,7 +661,8 @@ def main():
     render_fig2_cross_paradigm(by_key, out_dir)
     render_fig3_memory(main_recs, probe_recs, out_dir)
     render_fig4_stacked_1x4(main_recs, out_dir)
-    render_fig5_e4_and_fork(main_recs, out_dir)
+    render_fig5_e4_gap(main_recs, out_dir)
+    render_fig_appendix_fork(main_recs, out_dir)
     render_fig6_e3_deferred(main_recs, out_dir)
     print(f"ALL 6 FIGURES (PNG+PDF) REPRODUCED CLEANLY in {out_dir}")
 
