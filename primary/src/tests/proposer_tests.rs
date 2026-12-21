@@ -137,7 +137,7 @@ async fn a3_and_a5_delay_steady_leader_by_max_header_delay() {
         let profile = serde_json::json!({
             "mode": mode, "launch_id": launch_id, "seed": 1, "delay_ms": 0, "delayed": delayed,
         });
-        let profile = ProposalProfile::parse(&profile.to_string(), committee.size(), 0).unwrap();
+        let profile = ProposalProfile::parse(&profile.to_string(), committee.size()).unwrap();
         let parents = |round| {
             authorities
                 .iter()
@@ -164,16 +164,8 @@ async fn a3_and_a5_delay_steady_leader_by_max_header_delay() {
             name,
             committee,
             authorities,
-            adversary_faults: 0,
-            adversary_seed: 0,
             proposal_profile: Some(profile),
             forced_fallback: false,
-            silence_round: 0,
-            silent: false,
-            pause_batches_during_silence: false,
-            worker_addresses: Vec::new(),
-            worker_network: ReliableSender::new(),
-            worker_handlers: Vec::new(),
             signature_service: SignatureService::new(secret),
             header_size: digest_4.size(),
             max_header_delay: 200,

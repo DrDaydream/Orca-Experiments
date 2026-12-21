@@ -129,7 +129,8 @@ def install(ctx):
 
 @task(help=MODE_HELP)
 def remote(ctx, debug=False, adversary='', byzantine=None, byzantine_ids='',
-           nodes=None, rate=None, duration=None, faults=None, runs=None, seed=None, delay_ms=None):
+           nodes=None, rate=None, duration=None, faults=None, runs=None, seed=None, delay_ms=None,
+           header_size=None, max_header_delay=None):
     ''' Run benchmarks on AWS '''
     bench_params = {
         'faults': 0,
@@ -142,7 +143,7 @@ def remote(ctx, debug=False, adversary='', byzantine=None, byzantine_ids='',
         'runs': 2,
     }
     node_params = {
-        'header_size': 50,  # bytes
+        'header_size': 1_000,  # bytes
         'max_header_delay': 5_000,  # ms
         'gc_depth': 50,  # rounds
         'sync_retry_delay': 10_000,  # ms
@@ -150,6 +151,10 @@ def remote(ctx, debug=False, adversary='', byzantine=None, byzantine_ids='',
         'batch_size': 500_000,  # bytes
         'max_batch_delay': 200  # ms
     }
+    if header_size is not None:
+        node_params['header_size'] = int(header_size)
+    if max_header_delay is not None:
+        node_params['max_header_delay'] = int(max_header_delay)
     try:
         bench_params = launch_parameters(bench_params, adversary=adversary, byzantine=byzantine,
                                          byzantine_ids=byzantine_ids, nodes=nodes, rate=rate,

@@ -157,7 +157,7 @@ struct State {
     dag: Dag,
     /// Active consensus mode (automatic Steady <-> Fallback switching, or forced Fallback in A3/A5).
     mode: ConsensusMode,
-    /// True when running under A3/A5 or legacy BULLSHARK_FAULTS > 0 (defaults to & stays in Fallback).
+    /// True when running in pure fallback mode (BULLSHARK_PURE_FALLBACK=1, DAG-Rider).
     forced_fallback: bool,
     /// Fallback rounds already committed or skipped by the active scheduler.
     resolved_fallback_rounds: HashSet<Round>,
@@ -303,13 +303,6 @@ impl Consensus {
                 matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "true" | "yes")
             });
         if pure_fallback {
-            return true;
-        }
-        let legacy_dynamic = std::env::var("BULLSHARK_FAULTS")
-            .ok()
-            .and_then(|value| value.parse::<usize>().ok())
-            .map_or(false, |faults| faults > 0);
-        if legacy_dynamic {
             return true;
         }
         std::env::var("BULLSHARK_BENCH_PROPOSAL_PROFILE")

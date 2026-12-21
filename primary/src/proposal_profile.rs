@@ -31,23 +31,20 @@ pub(super) enum Action {
 }
 
 impl ProposalProfile {
-    pub fn from_env(committee_size: usize, legacy_faults: usize) -> Option<Self> {
+    pub fn from_env(committee_size: usize) -> Option<Self> {
         let value = match env::var("BULLSHARK_BENCH_PROPOSAL_PROFILE") {
             Ok(value) if value.is_empty() => return None,
             Ok(value) => value,
             Err(env::VarError::NotPresent) => return None,
             Err(error) => panic!("Invalid benchmark proposal profile: {}", error),
         };
-        let profile = Self::parse(&value, committee_size, legacy_faults)
+        let profile = Self::parse(&value, committee_size)
             .unwrap_or_else(|message| panic!("Invalid benchmark proposal profile: {}", message));
         Some(profile)
     }
 
-    pub fn parse(value: &str, committee_size: usize, legacy_faults: usize) -> Result<Self, String> {
+    pub fn parse(value: &str, committee_size: usize) -> Result<Self, String> {
         let mut profile: Self = serde_json::from_str(value).map_err(|err| err.to_string())?;
-        if legacy_faults != 0 {
-            return Err("A3/A5 require BULLSHARK_FAULTS=0".into());
-        }
         if profile.launch_id >= committee_size as u64 {
             return Err("launch_id must be in the committee".into());
         }

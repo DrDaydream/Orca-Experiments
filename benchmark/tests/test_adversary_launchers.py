@@ -43,7 +43,7 @@ class CrashLauncherTests(unittest.TestCase):
                 self.assertIn('--rate 1751 ', command)
                 self.assertNotIn('--silence-schedule', command)
             elif name.startswith('primary'):
-                self.assertIn('BULLSHARK_FAULTS=0 ', command)
+                self.assertNotIn('BULLSHARK_FAULTS', command)
 
     def remote_commands(self, config):
         launcher = object.__new__(Bench)
@@ -90,7 +90,7 @@ class CrashLauncherTests(unittest.TestCase):
                     env = dict(t.split('=', 1) for t in tokens if t.startswith('BULLSHARK_'))
                     if name.startswith('primary'):
                         index = int(name.split('-')[1])
-                        self.assertEqual(env['BULLSHARK_FAULTS'], '0')
+                        self.assertNotIn('BULLSHARK_FAULTS', env)
                         self.assertEqual(json.loads(env['BULLSHARK_BENCH_PROPOSAL_PROFILE']),
                                          dict(mode=mode, launch_id=index, seed=12, delay_ms=0,
                                               delayed=index in expected_ids))
@@ -143,7 +143,7 @@ class CrashLauncherTests(unittest.TestCase):
         self.assertEqual(len(start.call_args_list), 50)
         for (_, cmd, log), _ in start.call_args_list:
             if Path(log).stem.startswith('primary'):
-                self.assertIn('BULLSHARK_FAULTS=3 ', cmd)
+                self.assertNotIn('BULLSHARK_FAULTS', cmd)
             elif Path(log).stem.startswith('client'):
                 self.assertIn('--silence-schedule', cmd)
 

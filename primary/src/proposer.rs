@@ -1,19 +1,15 @@
 // Copyright(C) Facebook, Inc. and its affiliates.
-use crate::adversary;
 use crate::messages::{Certificate, Header};
-use crate::primary::{PrimaryWorkerMessage, Round};
+use crate::primary::Round;
 #[cfg(feature = "benchmark")]
 use crate::proposal_profile::{Action, ProposalProfile};
-use bytes::Bytes;
 use config::{Committee, WorkerId};
 use crypto::Hash as _;
 use crypto::{Digest, PublicKey, SignatureService};
 #[cfg(feature = "benchmark")]
 use log::info;
 use log::{debug, log_enabled, warn};
-use network::{CancelHandler, ReliableSender};
 use std::cmp::Ordering;
-use std::net::SocketAddr;
 use tokio::sync::mpsc::{Receiver, Sender};
 use tokio::time::{sleep, Duration, Instant};
 
@@ -38,26 +34,12 @@ pub struct Proposer {
     committee: Committee,
     /// Authorities in the stable order used by the adversary schedule.
     authorities: Vec<PublicKey>,
-    /// Number of dynamically silent authorities in each round.
-    adversary_faults: usize,
-    /// Makes the random adversary schedule reproducible.
-    adversary_seed: u64,
     #[cfg(feature = "benchmark")]
     proposal_profile: Option<ProposalProfile>,
-    /// True in forced-fallback adversary modes (A3/A5 or legacy BULLSHARK_FAULTS > 0),
+    /// True in pure fallback mode (BULLSHARK_PURE_FALLBACK=1, DAG-Rider),
     /// where the asynchronous Fallback path advances immediately on 2f+1 parents without
     /// waiting `max_header_delay` for steady-state leaders.
     forced_fallback: bool,
-    /// Round for which `silent` was computed.
-    silence_round: Round,
-    /// Cached decision for `silence_round`.
-    silent: bool,
-    /// Whether a silent authority also pauses local batch production.
-    pause_batches_during_silence: bool,
-    /// Local workers that must pause batch production with this proposer.
-    worker_addresses: Vec<SocketAddr>,
-    worker_network: ReliableSender,
-    worker_handlers: Vec<CancelHandler>,
     /// Service to sign headers.
     signature_service: SignatureService,
     /// The size of the headers' payload.
@@ -97,57 +79,25 @@ impl Proposer {
         tx_core: Sender<Header>,
     ) {
         let authorities = committee.authorities.keys().cloned().collect();
-        let adversary_faults = std::env::var("BULLSHARK_FAULTS")
-            .ok()
-            .and_then(|value| value.parse::<usize>().ok())
-            .unwrap_or(0);
-        let adversary_seed = std::env::var("BULLSHARK_ADVERSARY_SEED")
-            .ok()
-            .and_then(|value| value.parse::<u64>().ok())
-            .unwrap_or(0);
-        let pause_batches_during_silence =
-            match std::env::var("BULLSHARK_CLIENT_DURING_SILENCE").as_deref() {
-                Ok("send") => false,
-                Ok("pause") | Err(std::env::VarError::NotPresent) => true,
-                Ok(value) => panic!(
-                    "BULLSHARK_CLIENT_DURING_SILENCE must be send or pause, got {}",
-                    value
-                ),
-                Err(error) => panic!("Invalid BULLSHARK_CLIENT_DURING_SILENCE: {}", error),
-            };
-        let worker_addresses = committee
-            .our_workers(&name)
-            .expect("Our public key or worker id is not in the committee")
-            .iter()
-            .map(|worker| worker.primary_to_worker)
-            .collect();
         let genesis = Certificate::genesis(&committee);
         #[cfg(feature = "benchmark")]
-        let proposal_profile = ProposalProfile::from_env(committee.size(), adversary_faults);
+        let proposal_profile = ProposalProfile::from_env(committee.size());
         let pure_fallback = std::env::var("BULLSHARK_PURE_FALLBACK")
             .ok()
             .map_or(false, |v| {
                 matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "true" | "yes")
             });
-        // Legacy BULLSHARK_FAULTS > 0 or explicit BULLSHARK_PURE_FALLBACK=1 (DAG-Rider 4-round Coin)
+        // Explicit BULLSHARK_PURE_FALLBACK=1 (DAG-Rider 4-round Coin)
         // runs in pure asynchronous Fallback mode; ordinary Bullshark keeps Steady Leader enabled.
-        let forced_fallback = adversary_faults > 0 || pure_fallback;
+        let forced_fallback = pure_fallback;
         tokio::spawn(async move {
             Self {
                 name,
                 committee,
                 authorities,
-                adversary_faults,
-                adversary_seed,
                 #[cfg(feature = "benchmark")]
                 proposal_profile,
                 forced_fallback,
-                silence_round: Round::default(),
-                silent: false,
-                pause_batches_during_silence,
-                worker_addresses,
-                worker_network: ReliableSender::new(),
-                worker_handlers: Vec::new(),
                 signature_service,
                 header_size,
                 max_header_delay,
@@ -163,33 +113,6 @@ impl Proposer {
             .run()
             .await;
         });
-    }
-
-    fn compute_silence(&self, round: Round) -> bool {
-        let steady = self.committee.leader(round as usize);
-        adversary::selected(
-            &self.name,
-            &self.authorities,
-            round,
-            self.adversary_faults,
-            self.adversary_seed,
-            steady,
-        )
-    }
-
-    async fn prepare_round(&mut self, round: Round) {
-        self.silence_round = round;
-        self.silent = self.compute_silence(round);
-        if self.adversary_faults == 0 {
-            return;
-        }
-        let pause_batches = self.silent && self.pause_batches_during_silence;
-        let message = PrimaryWorkerMessage::BatchSilent(round, pause_batches);
-        let bytes = bincode::serialize(&message).expect("Failed to serialize batch state");
-        self.worker_handlers = self
-            .worker_network
-            .broadcast(self.worker_addresses.clone(), Bytes::from(bytes))
-            .await;
     }
 
     fn max_batches_per_header(&self) -> usize {
@@ -307,7 +230,6 @@ impl Proposer {
         let mut waiting_for_profile = false;
         #[cfg(feature = "benchmark")]
         let mut profile_delay_armed_ms: u64 = 0;
-        self.prepare_round(self.round + 1).await;
 
         let timer = sleep(Duration::from_millis(self.max_header_delay));
         tokio::pin!(timer);
@@ -417,10 +339,7 @@ impl Proposer {
                 self.round += 1;
                 debug!("Dag moved to round {}", self.round);
 
-                if self.silence_round != self.round {
-                    self.prepare_round(self.round).await;
-                }
-                if self.silent || omit {
+                if omit {
                     self.last_parents.clear();
                     self.last_leader = None;
                 } else {
@@ -443,7 +362,6 @@ impl Proposer {
                             // slow proposers still emit at their latest round once the delay expires.
                             self.round = round;
                             self.last_parents = parents;
-                            self.prepare_round(round).await;
                         },
                         Ordering::Less => {
                             // Ignore parents from older rounds.
@@ -457,7 +375,7 @@ impl Proposer {
 
                     // Check whether we can advance to the next round. Note that if we timeout,
                     // we ignore this check and advance anyway. In forced-fallback mode (A3/A5
-                    // or BULLSHARK_FAULTS > 0), advance immediately once 2f+1 parents arrive.
+                    // (BULLSHARK_PURE_FALLBACK=1), advance immediately once 2f+1 parents arrive.
                     advance = if self.forced_fallback {
                         true
                     } else {

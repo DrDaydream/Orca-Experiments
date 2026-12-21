@@ -52,22 +52,9 @@ class CommandMaker:
         pure_fb_raw = environ.get('BULLSHARK_PURE_FALLBACK', '0').strip().lower()
         pure_fb = '1' if pure_fb_raw in ('1', 'true', 'yes') else '0'
         if adversary_config is not None:
-            return (f'BULLSHARK_PURE_FALLBACK={pure_fb} BULLSHARK_FAULTS=0 BULLSHARK_ADVERSARY_SEED=0 '
+            return (f'BULLSHARK_PURE_FALLBACK={pure_fb} '
                     f'BULLSHARK_CLIENT_DURING_SILENCE=pause {cmd}')
-        adversary_seed = environ.get('BULLSHARK_ADVERSARY_SEED', '0')
-        if (not adversary_seed.isascii() or not adversary_seed.isdigit()
-                or int(adversary_seed) > 2**64 - 1):
-            raise ValueError('BULLSHARK_ADVERSARY_SEED must be an unsigned 64-bit integer')
-        client_during_silence = environ.get(
-            'BULLSHARK_CLIENT_DURING_SILENCE', 'pause'
-        ).lower()
-        if client_during_silence not in {'send', 'pause'}:
-            raise ValueError(
-                'BULLSHARK_CLIENT_DURING_SILENCE must be send or pause'
-            )
-        return (f'BULLSHARK_PURE_FALLBACK={pure_fb} BULLSHARK_FAULTS={faults} '
-                f'BULLSHARK_ADVERSARY_SEED={adversary_seed} '
-                f'BULLSHARK_CLIENT_DURING_SILENCE={client_during_silence} {cmd}')
+        return f'BULLSHARK_PURE_FALLBACK={pure_fb} env -u BULLSHARK_BENCH_PROPOSAL_PROFILE {cmd}'
 
     @staticmethod
     def run_worker(keys, committee, store, parameters, id, debug=False):
