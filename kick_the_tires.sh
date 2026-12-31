@@ -27,8 +27,8 @@ echo "--- Extracting E2/E3/E4 metrics from Orca-B local A0 logs ---"
 python3 "$ROOT/scripts/analyze_paper_metrics.py" "$ROOT/protocols/Orca-B/benchmark/logs"
 
 (cd "$ROOT/protocols/Orca-B/benchmark" && fab local --nodes=4 --rate=10000 --duration=30 --adversary=A3 --byzantine-ids=0 --delay-ms=5000 --seed=1 --header-size=1000)
-echo "--- Extracting E2/E3/E4 metrics from Orca-B local A3 logs ---"
-python3 "$ROOT/scripts/analyze_paper_metrics.py" "$ROOT/protocols/Orca-B/benchmark/logs"
+echo "--- Extracting E2/E3/E4 metrics from Orca-B local A3 logs (excluding Byzantine proposer id=0) ---"
+python3 "$ROOT/scripts/analyze_paper_metrics.py" --exclude-ids 0 "$ROOT/protocols/Orca-B/benchmark/logs"
 
 (cd "$ROOT/protocols/Orca-A/benchmark" && fab local --nodes=4 --rate=10000 --duration=30 --adversary=A0 --header-size=1000)
 echo "--- Extracting E2/E3/E4 metrics from Orca-A local A0 logs ---"

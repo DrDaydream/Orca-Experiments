@@ -54,3 +54,7 @@ Orca-Experiments/
   ./kick_the_tires.sh
   ```
 - **Re-running the full 20-node multi-region AWS evaluation**: follow [AWS_README.md](./AWS_README.md). After collecting run records, regenerate tables and figures with `scripts/gen_paper_tables.py` and `scripts/reproduce_figures.py`.
+
+## License
+
+All evaluation scripts, orchestration harnesses, and documentation on the `main` branch are licensed under the [Apache License, Version 2.0](./LICENSE), matching the protocol branches.

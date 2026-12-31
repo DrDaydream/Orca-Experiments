@@ -413,10 +413,26 @@ def interpolate_histogram_pct(before_buckets, after_buckets, p):
 
 
 if __name__ == "__main__":
-    targets = sys.argv[1:]
-    for raw in targets:
+    import argparse
+
+    parser = argparse.ArgumentParser(
+        description="Extract E2 (overhead), E3 (commit paths), and E4 (honest-replica delivery gap) metrics from protocol logs."
+    )
+    parser.add_argument(
+        "--exclude-ids",
+        default="",
+        help="Comma-separated replica IDs to exclude from the honest-replica E4 delivery gap (e.g., '0' for 4-node A3/A5 or '0,1,2,3,4,5' for 20-node A3/A5).",
+    )
+    parser.add_argument("log_dirs", nargs="+", help="One or more benchmark log directories.")
+    args = parser.parse_args()
+
+    exclude_ids = None
+    if args.exclude_ids.strip():
+        exclude_ids = {int(tok.strip()) for tok in args.exclude_ids.split(",") if tok.strip()}
+
+    for raw in args.log_dirs:
         d = os.path.expanduser(raw)
         if not os.path.isdir(d):
             print(f"{raw}: MISSING")
             continue
-        print(json.dumps(analyze_run(d), indent=2))
+        print(json.dumps(analyze_run(d, exclude_ids=exclude_ids), indent=2))

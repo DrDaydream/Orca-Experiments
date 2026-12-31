@@ -12,10 +12,13 @@ This guide explains how to build and run all **6 evaluated protocols** (`Orca-B`
   ```bash
   sudo apt-get update && sudo apt-get install -y \
       build-essential cmake clang-14 libclang-14-dev pkg-config \
-      libssl-dev curl ca-certificates git tmux python3 python3-pip
-  pip3 install --user fabric paramiko pyyaml pytest matplotlib numpy
-  export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
+      libssl-dev curl ca-certificates git tmux python3 python3-pip python3-venv
+  python3 -m venv ~/.venv-orca
+  source ~/.venv-orca/bin/activate
+  pip install fabric paramiko boto3 pyyaml pytest matplotlib numpy
+  export PATH="$HOME/.cargo/bin:$PATH"
   ```
+  *(Ubuntu 24.04 enforces PEP 668 `externally-managed-environment`, so installing Python dependencies inside a virtual environment is required. `boto3` is imported at load time by `fabfile.py` even when running `fab local`.)*
 - **Rust toolchain (`1.85.0`)**:
   ```bash
   curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | \
@@ -55,6 +58,8 @@ fab local --nodes=4 --rate=10000 --duration=30 --adversary=A3 --byzantine-ids=0 
 fab local --nodes=4 --rate=10000 --duration=30 --adversary=A5 --delay-ms=5000 --seed=1 --header-size=1000
 ```
 
+> **Note on short 30 s smoke runs under 5,000 ms delays (`A3` / `A5`)**: In Narwhal/Bullshark's upstream log parser (`benchmark/benchmark/logs.py`), the reported execution time is `max(commits) - start` (the last committed batch before shutdown minus client start) rather than the wall-clock `--duration`. Under 5 s delays, if a multi-second wave is still in flight at the 30 s shutdown boundary, the reported duration can be shorter than 30 s (e.g., ~18–25 s), and uncommitted tail batches under A5 lower short-window throughput relative to the 10,000 tx/s offered rate. In the full 180 s AWS runs, this startup/shutdown boundary is amortized to <10%.
+
 ### 3.2 `Orca-A` (4 nodes)
 ```bash
 cd protocols/Orca-A/benchmark
@@ -83,9 +88,14 @@ BULLSHARK_PURE_FALLBACK=1 fab local --nodes=4 --rate=10000 --duration=30 --adver
 
 ## 4. Inspecting E2 / E3 / E4 Metrics from Local Logs
 
-After any `fab local` run, logs are saved under `protocols/<Proto>/benchmark/logs/`. Extract overhead, commit-path, and replica delivery-gap metrics directly with:
+After any `fab local` run, logs are saved under `protocols/<Proto>/benchmark/logs/`. Extract overhead, commit-path, and honest-replica delivery-gap metrics directly with:
 ```bash
+# Fault-free (A0) or crash-stop (A1): all live primaries are honest
 python3 scripts/analyze_paper_metrics.py protocols/Orca-B/benchmark/logs
+
+# Delayed Byzantine proposer modes (A3 / A5): exclude the designated Byzantine ID(s)
+# (id=0 for 4-node f=1 local runs; 0,1,2,3,4,5 for 20-node f=6 AWS runs)
+python3 scripts/analyze_paper_metrics.py --exclude-ids 0 protocols/Orca-B/benchmark/logs
 ```
 Expected JSON fields include:
 - `first_to_last_gap`: `p50_ms`, `p99_ms`, `mean_ms` (**E4**)

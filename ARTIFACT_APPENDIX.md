@@ -13,7 +13,7 @@ The complete artifact package **`Orca-Experiments`** uses a single-repository, m
 - **Full Geo-Distributed Evaluation (AWS, optional)**: 20 × `m5d.8xlarge` instances (32 vCPUs, 128 GB RAM, 200 GB `gp3` EBS) distributed evenly across 5 AWS regions (`us-east-1`, `eu-north-1`, `ap-southeast-2`, `us-west-1`, `ap-northeast-1`), plus 1 controller node. All 6 protocols share the exact same 20 physical instances.
 
 ### A.1.3 Software Dependencies
-- Ubuntu 24.04 LTS, Rust `1.85.0`, Clang 14, CMake, OpenSSL dev libraries, `tmux`, `chrony`, Python 3.10+ (`fabric`, `paramiko`, `pyyaml`, `pytest`, `matplotlib`, `numpy`).
+- Ubuntu 24.04 LTS, Rust `1.85.0`, Clang 14, CMake, OpenSSL dev libraries, `tmux`, `chrony`, Python 3.10+ with `python3-venv` (`fabric`, `paramiko`, `boto3`, `pyyaml`, `pytest`, `matplotlib`, `numpy`).
 
 ### A.1.4 Benchmarks
 Synthetic 512 B transaction workloads generated across `A0` (fault-free), `A1` (`f` crash-stop), `A3` (unified 5,000 ms targeted proposer delay), `A5` (unified 5,000 ms network proposer delay), and native equivocation `Fork-A3/A5` (uncertified DAG baselines).
