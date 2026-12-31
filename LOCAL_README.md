@@ -90,11 +90,11 @@ BULLSHARK_PURE_FALLBACK=1 fab local --nodes=4 --rate=10000 --duration=30 --adver
 
 After any `fab local` run, logs are saved under `protocols/<Proto>/benchmark/logs/`. Extract overhead, commit-path, and honest-replica delivery-gap metrics directly with:
 ```bash
-# Fault-free (A0) or crash-stop (A1): all live primaries are honest
+# Default ('--exclude-ids auto'): automatically excludes 0..f-1 (set(range(f)))
+# for A3/A5 runs and includes all live replicas for A0/A1, matching run_paper_matrix.py
 python3 scripts/analyze_paper_metrics.py protocols/Orca-B/benchmark/logs
 
-# Delayed Byzantine proposer modes (A3 / A5): exclude the designated Byzantine ID(s)
-# (id=0 for 4-node f=1 local runs; 0,1,2,3,4,5 for 20-node f=6 AWS runs)
+# Optional manual override (e.g., custom Byzantine IDs or 'none' to include all replicas)
 python3 scripts/analyze_paper_metrics.py --exclude-ids 0 protocols/Orca-B/benchmark/logs
 ```
 Expected JSON fields include:

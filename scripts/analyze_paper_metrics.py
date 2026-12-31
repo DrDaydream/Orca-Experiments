@@ -29,9 +29,86 @@ RULE_STATS_RE = re.compile(
 QUEUE_RE = re.compile(r"ready_us (\d+) permit_us (\d+) core_us (\d+)")
 E2_KV_RE = re.compile(r"([a-z0-9_]+)=(\d+)")
 COMMIT_TS_RE = re.compile(r"COMMIT_TS block=(\S+) ts_ms=(\d+) n_tx=(\d+)")
+ADV_MODE_RE = re.compile(r"BENCH_ADVERSARY\s+mode=(\w+)")
+PROFILE_MODE_RE = re.compile(r"BENCH_PROPOSAL_PROFILE\s+mode=(\w+)")
 BUCKET_RE = re.compile(
     r'^latency_s_bucket\{[^}]*le="([^"]+)"[^}]*\}\s+([0-9eE.+-]+)$'
 )
+
+
+def _detect_default_exclude_ids(log_dir, log_files):
+    """Auto-detect Byzantine IDs to exclude when `exclude_ids` is None.
+
+    Matches `scripts/run_paper_matrix.py`: returns `set(range(f))` with
+    `f = (n - 1) // 3` for A3/A5 runs (or explicit `byzantine_ids` from the
+    matching run parameters snapshot when present), and `set()` for A0/A1.
+    """
+    n = len(log_files)
+    f = (n - 1) // 3 if n >= 4 else 0
+    if f <= 0:
+        return set()
+
+    # 1. Inspect log markers emitted directly by Orca-A/B and Bullshark.
+    detected_mode = None
+    for lf in log_files:
+        try:
+            with open(lf, errors="replace") as fh:
+                for idx, line in enumerate(fh):
+                    m = ADV_MODE_RE.search(line)
+                    if m:
+                        detected_mode = m.group(1).lower()
+                        break
+                    m = PROFILE_MODE_RE.search(line)
+                    if m:
+                        detected_mode = m.group(1).lower()
+                        break
+                    if idx >= 4000:
+                        break
+        except OSError:
+            continue
+        if detected_mode:
+            break
+
+    if detected_mode in ("none", "silent", "a0", "a1"):
+        return set()
+
+    # 2. Check a recent sibling `../results/*.parameters.json` snapshot (for explicit byzantine_ids or Bullshark mode).
+    try:
+        log_mtime = max(os.path.getmtime(lf) for lf in log_files)
+        results_dir = os.path.join(os.path.dirname(os.path.abspath(log_dir)), "results")
+        if os.path.isdir(results_dir):
+            snaps = sorted(
+                glob.glob(os.path.join(results_dir, "*.parameters.json")),
+                key=os.path.getmtime,
+                reverse=True,
+            )
+            for snap in snaps[:3]:
+                if abs(os.path.getmtime(snap) - log_mtime) > 300:
+                    continue
+                with open(snap, encoding="utf-8", errors="replace") as fh:
+                    meta = json.load(fh)
+                if meta.get("nodes") != n:
+                    continue
+                adv = meta.get("adversary") or (meta.get("benchmark_parameters") or {}).get("adversary") or {}
+                mode = str(adv.get("mode", "")).lower()
+                if mode in ("targeted", "network", "a3", "a5"):
+                    explicit_ids = (
+                        (meta.get("benchmark_parameters") or {}).get("adversary", {}).get("byzantine_ids")
+                        or adv.get("byzantine_ids")
+                        or []
+                    )
+                    if explicit_ids:
+                        return {int(i) for i in explicit_ids}
+                    return set(range(f))
+                if mode in ("none", "silent", "a0", "a1"):
+                    return set()
+    except (OSError, ValueError, TypeError, json.JSONDecodeError):
+        pass
+
+    if detected_mode in ("targeted", "network", "a3", "a5"):
+        return set(range(f))
+
+    return set()
 
 
 def parse_ts_ms(line):
@@ -127,7 +204,7 @@ def analyze_run(log_dir, exclude_ids=None):
         if node_logs:
             return analyze_uncertified_logs(log_dir, exclude_ids=exclude_ids)
         return {"error": f"No primary-*.log or node-*.log in {log_dir}"}
-    excl = set(exclude_ids or ())
+    excl = _detect_default_exclude_ids(log_dir, primaries) if exclude_ids is None else set(exclude_ids)
     honest_primaries = []
     for pf in primaries:
         m_id = re.search(r"primary-(\d+)\.log$", os.path.basename(pf))
@@ -216,6 +293,7 @@ def analyze_run(log_dir, exclude_ids=None):
     gaps.sort()
     gap_stats = {
         "n_honest": n_honest,
+        "excluded_ids": sorted(excl),
         "matched_batches": len(gaps),
         "total_batches_seen": len(batch_count),
         "mean_ms": round(statistics.mean(gaps), 1) if gaps else None,
@@ -301,7 +379,7 @@ def analyze_uncertified_logs(log_dir, exclude_ids=None):
     node_logs = sorted(glob.glob(os.path.join(log_dir, "node-*.log")))
     if not node_logs:
         return {"error": f"No node-*.log in {log_dir}"}
-    excl = set(exclude_ids or ())
+    excl = _detect_default_exclude_ids(log_dir, node_logs) if exclude_ids is None else set(exclude_ids)
     honest_logs = []
     for nf in node_logs:
         m_id = re.search(r"node-(\d+)\.log$", os.path.basename(nf))
@@ -352,6 +430,7 @@ def analyze_uncertified_logs(log_dir, exclude_ids=None):
 
     gap_stats = {
         "n_honest": n_honest,
+        "excluded_ids": sorted(excl),
         "matched_blocks": len(gaps),
         "total_blocks_seen": len(blk_count),
         "mean_ms": round(statistics.mean(gaps), 1) if gaps else None,
@@ -420,14 +499,18 @@ if __name__ == "__main__":
     )
     parser.add_argument(
         "--exclude-ids",
-        default="",
-        help="Comma-separated replica IDs to exclude from the honest-replica E4 delivery gap (e.g., '0' for 4-node A3/A5 or '0,1,2,3,4,5' for 20-node A3/A5).",
+        default="auto",
+        help="Replica IDs to exclude from the honest-replica E4 delivery gap: 'auto' (default, excludes 0..f-1 for A3/A5 runs and none for A0/A1), 'none', or comma-separated IDs (e.g., '0' or '0,1,2,3,4,5').",
     )
     parser.add_argument("log_dirs", nargs="+", help="One or more benchmark log directories.")
     args = parser.parse_args()
 
-    exclude_ids = None
-    if args.exclude_ids.strip():
+    raw_excl = args.exclude_ids.strip().lower()
+    if raw_excl in ("", "auto"):
+        exclude_ids = None
+    elif raw_excl == "none":
+        exclude_ids = set()
+    else:
         exclude_ids = {int(tok.strip()) for tok in args.exclude_ids.split(",") if tok.strip()}
 
     for raw in args.log_dirs:
