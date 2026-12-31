@@ -20,7 +20,6 @@ Orca-Experiments/
 ├── README.md                    # Overview & paper-to-artifact claim mapping (this file)
 ├── LOCAL_README.md              # Single-machine `fab local` & 15-min Kick-the-Tires guide (Functional)
 ├── AWS_README.md                # Multi-region 20-node AWS `m5d.8xlarge + gp3` reproduction guide
-├── ARTIFACT_APPENDIX.md         # Artifact Appendix (installation, workflow, and claim mapping)
 ├── clone_protocols.sh           # Clones the 5 protocol branches into protocols/*
 ├── kick_the_tires.sh            # 15-minute single-machine verification across all 6 protocols + figures
 ├── scripts/

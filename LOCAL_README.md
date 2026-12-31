@@ -58,7 +58,7 @@ fab local --nodes=4 --rate=10000 --duration=30 --adversary=A3 --byzantine-ids=0 
 fab local --nodes=4 --rate=10000 --duration=30 --adversary=A5 --delay-ms=5000 --seed=1 --header-size=1000
 ```
 
-> **Note on short 30 s smoke runs under 5,000 ms delays (`A3` / `A5`)**: In Narwhal/Bullshark's upstream log parser (`benchmark/benchmark/logs.py`), the reported execution time is `max(commits) - start` (the last committed batch before shutdown minus client start) rather than the wall-clock `--duration`. Under 5 s delays, if a multi-second wave is still in flight at the 30 s shutdown boundary, the reported duration can be shorter than 30 s (e.g., ~18–25 s), and uncommitted tail batches under A5 lower short-window throughput relative to the 10,000 tx/s offered rate. In the full 180 s AWS runs, this startup/shutdown boundary is amortized to <10%.
+> **Note on short 30 s smoke runs under 5,000 ms delays (`A3` / `A5`)**: In Narwhal/Bullshark's upstream log parser (`benchmark/benchmark/logs.py`), the reported execution time is `max(commits) - start` (the last committed batch before shutdown minus client start) rather than the wall-clock `--duration`. Under 5 s delays, if a multi-second wave is still in flight at the 30 s shutdown boundary, the reported duration can be shorter than 30 s (e.g., ~18–25 s), and uncommitted tail batches under A5 lower short-window throughput relative to the 10,000 tx/s offered rate. Over longer runs (e.g., `--duration=180`), this startup/shutdown boundary is amortized to <10%.
 
 ### 3.2 `Orca-A` (4 nodes)
 ```bash
